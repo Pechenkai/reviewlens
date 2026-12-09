@@ -1,0 +1,21 @@
+{
+  "id": "issue_003",
+  "title": "Не создаётся файл экспорта",
+  "description": "При экспорте отчёта файл не создаётся.",
+  "review_count": 1,
+  "review_share": 0.2,
+  "average_rating": null,
+  "priority": "high",
+  "reviews": [
+    {
+      "id": "review_005",
+      "text": "Удобное приложение, но при экспорте отчёта файл не создаётся.",
+      "rating": null,
+      "date": null,
+      "url": null,
+      "evidence": [
+        "при экспорте отчёта файл не создаётся"
+      ]
+    }
+  ]
+}

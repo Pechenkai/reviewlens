@@ -1,0 +1,12 @@
+{
+  "analysis_id": "analysis_004",
+  "status": "failed",
+  "stage": null,
+  "progress": null,
+  "summary": null,
+  "issues": [],
+  "error": {
+    "code": "ANALYSIS_TIMEOUT",
+    "message": "Превышено время анализа."
+  }
+}

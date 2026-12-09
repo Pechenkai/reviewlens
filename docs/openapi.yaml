@@ -1,0 +1,947 @@
+openapi: 3.1.0
+info:
+  title: ReviewLens MVP API
+  version: 1.0.0
+  description: Утверждённый контракт MVP. Подробные правила описаны в api_contract.md.
+servers:
+- url: /
+  description: Тот же origin. Для локального backend используйте настраиваемый base URL.
+paths:
+  /api/reviews/upload:
+    post:
+      operationId: uploadReviews
+      summary: Принять CSV с отзывами.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  description: CSV в UTF-8/UTF-8 BOM, до 5 000 000 байт.
+                  format: binary
+              additionalProperties: false
+      responses:
+        '200':
+          description: Набор принят, метаданные и предпросмотр готовы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetUploadResponse'
+              examples:
+                withRatings:
+                  value:
+                    dataset_id: dataset_001
+                    filename: reviews.csv
+                    total_reviews: 5
+                    average_rating: 3.0
+                    preview:
+                    - id: review_001
+                      text: После обновления не могу войти, а уведомления приходят с задержкой.
+                      rating: 1
+                      date: '2026-12-01'
+                      url: null
+                    - id: review_002
+                      text: После ввода пароля приложение возвращает меня на экран входа.
+                      rating: 2
+                      date: '2026-12-02'
+                      url: https://example.com/reviews/2
+                    - id: review_003
+                      text: Хорошее приложение, но после последнего обновления не удаётся авторизоваться.
+                      rating: 5
+                      date: null
+                      url: null
+                    - id: review_004
+                      text: Push notifications arrive several minutes late.
+                      rating: 4
+                      date: '2026-12-03'
+                      url: null
+                    - id: review_005
+                      text: Удобное приложение, но при экспорте отчёта файл не создаётся.
+                      rating: null
+                      date: null
+                      url: null
+                withoutRatings:
+                  value:
+                    dataset_id: dataset_002
+                    filename: positive_reviews.csv
+                    total_reviews: 2
+                    average_rating: null
+                    preview:
+                    - id: review_006
+                      text: Отличное приложение, всё работает.
+                      rating: null
+                      date: null
+                      url: null
+                    - id: review_007
+                      text: Works well for me.
+                      rating: null
+                      date: null
+                      url: null
+        '400':
+          description: INVALID_CSV — неверная кодировка, синтаксис или заголовок CSV.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                invalidCsv:
+                  value:
+                    error:
+                      code: INVALID_CSV
+                      message: CSV-файл не содержит обязательную колонку text.
+        '413':
+          description: FILE_TOO_LARGE или TOO_MANY_REVIEWS — превышен лимит файла или записей.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: EMPTY_DATASET, INVALID_FILE_TYPE, INVALID_CSV или VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: INTERNAL_ERROR — внутренняя ошибка сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/reviews/demo:
+    post:
+      operationId: loadDemoReviews
+      summary: Принять встроенный демонстрационный датасет.
+      responses:
+        '200':
+          description: Демонстрационный набор принят. Схема ответа совпадает с загрузкой CSV.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetUploadResponse'
+        '500':
+          description: INTERNAL_ERROR — внутренняя ошибка сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/analysis:
+    post:
+      operationId: createAnalysis
+      summary: Запустить анализ или вернуть существующий.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisCreateRequest'
+            example:
+              dataset_id: dataset_001
+      responses:
+        '200':
+          description: Завершённый анализ переиспользован.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/AnalysisCreateResponse'
+                - $ref: '#/components/schemas/AnalysisReusedResponse'
+              examples:
+                reused:
+                  value:
+                    analysis_id: analysis_001
+                    status: completed
+        '202':
+          description: Новый или уже выполняющийся анализ.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/AnalysisCreateResponse'
+                - $ref: '#/components/schemas/AnalysisAcceptedResponse'
+              examples:
+                accepted:
+                  value:
+                    analysis_id: analysis_001
+                    status: pending
+                running:
+                  value:
+                    analysis_id: analysis_001
+                    status: processing
+        '404':
+          description: DATASET_NOT_FOUND — набора с таким идентификатором нет.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: VALIDATION_ERROR — отсутствует обязательное поле или запрос не соответствует схеме.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: ANALYSIS_BUSY — единственный слот занят анализом другого набора.
+          headers:
+            Retry-After:
+              description: Рекомендуемая пауза перед следующей попыткой, в секундах.
+              required: true
+              schema:
+                type: integer
+                const: 2
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: INTERNAL_ERROR — внутренняя ошибка сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: LLM_UNAVAILABLE — запуск нового анализа сейчас недоступен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/analysis/{analysis_id}:
+    get:
+      operationId: getAnalysis
+      summary: Получить статус или результат анализа.
+      parameters:
+      - name: analysis_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+      responses:
+        '200':
+          description: Снимок состояния, в том числе failed.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisResponse'
+              examples:
+                pending:
+                  value:
+                    analysis_id: analysis_001
+                    status: pending
+                    stage: null
+                    progress: null
+                    summary: null
+                    issues: []
+                processing:
+                  value:
+                    analysis_id: analysis_001
+                    status: processing
+                    stage: extraction
+                    progress: null
+                    summary: null
+                    issues: []
+                completed:
+                  value:
+                    analysis_id: analysis_001
+                    status: completed
+                    stage: null
+                    progress: 100
+                    summary:
+                      total_reviews: 5
+                      negative_reviews: 2
+                      reviews_with_issues: 5
+                      average_rating: 3.0
+                      total_issues: 3
+                      duration_seconds: 12.4
+                    issues:
+                    - id: issue_001
+                      title: Ошибки при входе
+                      description: Пользователи сообщают, что не могут войти в аккаунт или возвращаются на экран
+                        входа.
+                      review_count: 3
+                      review_share: 0.6
+                      average_rating: 2.6666666666666665
+                      priority: high
+                    - id: issue_002
+                      title: Задержка уведомлений
+                      description: Пользователи сообщают, что push-уведомления приходят с задержкой.
+                      review_count: 2
+                      review_share: 0.4
+                      average_rating: 2.5
+                      priority: high
+                    - id: issue_003
+                      title: Не создаётся файл экспорта
+                      description: При экспорте отчёта файл не создаётся.
+                      review_count: 1
+                      review_share: 0.2
+                      average_rating: null
+                      priority: high
+                failed:
+                  value:
+                    analysis_id: analysis_003
+                    status: failed
+                    stage: null
+                    progress: null
+                    summary: null
+                    issues: []
+                    error:
+                      code: LLM_UNAVAILABLE
+                      message: Анализатор временно недоступен.
+                timeout:
+                  value:
+                    analysis_id: analysis_004
+                    status: failed
+                    stage: null
+                    progress: null
+                    summary: null
+                    issues: []
+                    error:
+                      code: ANALYSIS_TIMEOUT
+                      message: Превышено время анализа.
+                empty:
+                  value:
+                    analysis_id: analysis_002
+                    status: completed
+                    stage: null
+                    progress: 100
+                    summary:
+                      total_reviews: 2
+                      negative_reviews: null
+                      reviews_with_issues: 0
+                      average_rating: null
+                      total_issues: 0
+                      duration_seconds: 2.1
+                    issues: []
+        '404':
+          description: ANALYSIS_NOT_FOUND — анализа с таким идентификатором нет.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: VALIDATION_ERROR — отсутствует обязательное поле или запрос не соответствует схеме.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: INTERNAL_ERROR — внутренняя ошибка сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/analysis/{analysis_id}/issues/{issue_id}:
+    get:
+      operationId: getIssueDetails
+      summary: Получить проблему и исходные отзывы.
+      parameters:
+      - name: analysis_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+      - name: issue_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+      responses:
+        '200':
+          description: Проблема и все подтверждающие отзывы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueDetails'
+              examples:
+                signIn:
+                  value:
+                    id: issue_001
+                    title: Ошибки при входе
+                    description: Пользователи сообщают, что не могут войти в аккаунт или возвращаются на экран
+                      входа.
+                    review_count: 3
+                    review_share: 0.6
+                    average_rating: 2.6666666666666665
+                    priority: high
+                    reviews:
+                    - id: review_001
+                      text: После обновления не могу войти, а уведомления приходят с задержкой.
+                      rating: 1
+                      date: '2026-12-01'
+                      url: null
+                      evidence:
+                      - После обновления не могу войти
+                    - id: review_002
+                      text: После ввода пароля приложение возвращает меня на экран входа.
+                      rating: 2
+                      date: '2026-12-02'
+                      url: https://example.com/reviews/2
+                      evidence:
+                      - приложение возвращает меня на экран входа
+                    - id: review_003
+                      text: Хорошее приложение, но после последнего обновления не удаётся авторизоваться.
+                      rating: 5
+                      date: null
+                      url: null
+                      evidence:
+                      - после последнего обновления не удаётся авторизоваться
+                notifications:
+                  value:
+                    id: issue_002
+                    title: Задержка уведомлений
+                    description: Пользователи сообщают, что push-уведомления приходят с задержкой.
+                    review_count: 2
+                    review_share: 0.4
+                    average_rating: 2.5
+                    priority: high
+                    reviews:
+                    - id: review_001
+                      text: После обновления не могу войти, а уведомления приходят с задержкой.
+                      rating: 1
+                      date: '2026-12-01'
+                      url: null
+                      evidence:
+                      - уведомления приходят с задержкой
+                    - id: review_004
+                      text: Push notifications arrive several minutes late.
+                      rating: 4
+                      date: '2026-12-03'
+                      url: null
+                      evidence:
+                      - Push notifications arrive several minutes late.
+                singleton:
+                  value:
+                    id: issue_003
+                    title: Не создаётся файл экспорта
+                    description: При экспорте отчёта файл не создаётся.
+                    review_count: 1
+                    review_share: 0.2
+                    average_rating: null
+                    priority: high
+                    reviews:
+                    - id: review_005
+                      text: Удобное приложение, но при экспорте отчёта файл не создаётся.
+                      rating: null
+                      date: null
+                      url: null
+                      evidence:
+                      - при экспорте отчёта файл не создаётся
+        '404':
+          description: ANALYSIS_NOT_FOUND или ISSUE_NOT_FOUND.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: ANALYSIS_NOT_COMPLETED — анализ в pending, processing или failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: VALIDATION_ERROR — отсутствует обязательное поле или запрос не соответствует схеме.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: INTERNAL_ERROR — внутренняя ошибка сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /health:
+    get:
+      operationId: getHealth
+      summary: Проверить, отвечает ли backend.
+      responses:
+        '200':
+          description: Backend отвечает.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - ok
+              examples:
+                healthy:
+                  value:
+                    status: ok
+components:
+  schemas:
+    Review:
+      type: object
+      description: Отзыв из принятого датасета.
+      required:
+      - id
+      - text
+      - rating
+      - date
+      - url
+      properties:
+        id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        text:
+          type: string
+          description: Исходный текст отзыва.
+          minLength: 1
+        rating:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 5
+        date:
+          type:
+          - string
+          - 'null'
+          format: date
+        url:
+          type:
+          - string
+          - 'null'
+          format: uri
+          pattern: ^[Hh][Tt][Tt][Pp][Ss]?://
+    IssueReview:
+      description: Исходный отзыв с подтверждениями для конкретной проблемы.
+      allOf:
+      - $ref: '#/components/schemas/Review'
+      - type: object
+        required:
+        - evidence
+        properties:
+          evidence:
+            type: array
+            items:
+              type: string
+              minLength: 1
+            minItems: 1
+            description: Точные непустые подстроки оригинального текста.
+    Dataset:
+      type: object
+      description: Метаданные принятого датасета.
+      required:
+      - dataset_id
+      - filename
+      - total_reviews
+      - average_rating
+      properties:
+        dataset_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        filename:
+          type: string
+          description: Имя загруженного или демонстрационного файла.
+          minLength: 1
+        total_reviews:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Число принятых отзывов.
+        average_rating:
+          type:
+          - number
+          - 'null'
+          minimum: 1
+          maximum: 5
+          description: Среднее по имеющимся оценкам. При отсутствии оценок равно null.
+    DatasetUploadResponse:
+      description: Метаданные датасета с предпросмотром.
+      allOf:
+      - $ref: '#/components/schemas/Dataset'
+      - type: object
+        required:
+        - preview
+        properties:
+          preview:
+            type: array
+            items:
+              $ref: '#/components/schemas/Review'
+            minItems: 1
+            maxItems: 10
+            description: Первые min(total_reviews, 10) отзывов в порядке CSV.
+    AnalysisCreateRequest:
+      type: object
+      description: Запрос на анализ принятого датасета.
+      required:
+      - dataset_id
+      properties:
+        dataset_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+      additionalProperties: false
+    AnalysisCreateResponse:
+      description: Идентификатор принятого или переиспользованного анализа.
+      oneOf:
+      - $ref: '#/components/schemas/AnalysisAcceptedResponse'
+      - $ref: '#/components/schemas/AnalysisReusedResponse'
+    AnalysisAcceptedResponse:
+      type: object
+      required:
+      - analysis_id
+      - status
+      properties:
+        analysis_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - pending
+          - processing
+    AnalysisReusedResponse:
+      type: object
+      required:
+      - analysis_id
+      - status
+      properties:
+        analysis_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - completed
+    AnalysisStatus:
+      type: string
+      enum:
+      - pending
+      - processing
+      - completed
+      - failed
+      description: Жизненный цикл анализа, отражённый в вариантах AnalysisResponse.
+    AnalysisStage:
+      type: string
+      enum:
+      - preprocessing
+      - extraction
+      - clustering
+      - aggregation
+      description: Текущий этап выполняющегося анализа.
+    AnalysisSummary:
+      type: object
+      description: Итоговые метрики завершённого анализа.
+      required:
+      - total_reviews
+      - negative_reviews
+      - reviews_with_issues
+      - average_rating
+      - total_issues
+      - duration_seconds
+      properties:
+        total_reviews:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Число принятых отзывов.
+        negative_reviews:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 1000
+          description: Количество оценок 1–2. При отсутствии оценок равно null.
+        reviews_with_issues:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: Число уникальных отзывов в объединении опубликованных групп.
+        average_rating:
+          type:
+          - number
+          - 'null'
+          minimum: 1
+          maximum: 5
+          description: Среднее по имеющимся оценкам. При отсутствии оценок равно null.
+        total_issues:
+          type: integer
+          minimum: 0
+          description: Длина массива issues.
+        duration_seconds:
+          type: number
+          minimum: 0
+          description: Время выполнения от начала processing до завершения.
+    AnalysisResponse:
+      description: Схему снимка состояния определяет status.
+      oneOf:
+      - $ref: '#/components/schemas/AnalysisPendingResponse'
+      - $ref: '#/components/schemas/AnalysisProcessingResponse'
+      - $ref: '#/components/schemas/AnalysisCompletedResponse'
+      - $ref: '#/components/schemas/AnalysisFailedResponse'
+      discriminator:
+        propertyName: status
+        mapping:
+          pending: '#/components/schemas/AnalysisPendingResponse'
+          processing: '#/components/schemas/AnalysisProcessingResponse'
+          completed: '#/components/schemas/AnalysisCompletedResponse'
+          failed: '#/components/schemas/AnalysisFailedResponse'
+    AnalysisPendingResponse:
+      type: object
+      required:
+      - analysis_id
+      - status
+      - stage
+      - progress
+      - summary
+      - issues
+      properties:
+        analysis_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - pending
+        stage:
+          type: 'null'
+        progress:
+          type: 'null'
+        summary:
+          type: 'null'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+          maxItems: 0
+      not:
+        required:
+        - error
+    AnalysisProcessingResponse:
+      type: object
+      required:
+      - analysis_id
+      - status
+      - stage
+      - progress
+      - summary
+      - issues
+      properties:
+        analysis_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - processing
+        stage:
+          $ref: '#/components/schemas/AnalysisStage'
+        progress:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 99
+        summary:
+          type: 'null'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+          maxItems: 0
+      not:
+        required:
+        - error
+    AnalysisCompletedResponse:
+      type: object
+      required:
+      - analysis_id
+      - status
+      - stage
+      - progress
+      - summary
+      - issues
+      properties:
+        analysis_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - completed
+        stage:
+          type: 'null'
+        progress:
+          type: integer
+          const: 100
+        summary:
+          $ref: '#/components/schemas/AnalysisSummary'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+      not:
+        required:
+        - error
+    AnalysisFailedResponse:
+      type: object
+      required:
+      - analysis_id
+      - status
+      - stage
+      - progress
+      - summary
+      - issues
+      - error
+      properties:
+        analysis_id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - failed
+        stage:
+          type: 'null'
+        progress:
+          type: 'null'
+        summary:
+          type: 'null'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issue'
+          maxItems: 0
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              enum:
+              - ANALYSIS_FAILED
+              - ANALYSIS_TIMEOUT
+              - LLM_UNAVAILABLE
+            message:
+              type: string
+              minLength: 1
+    Issue:
+      type: object
+      description: Проблема из отчёта. Идентификатор относится к конкретному анализу.
+      required:
+      - id
+      - title
+      - description
+      - review_count
+      - review_share
+      - average_rating
+      - priority
+      properties:
+        id:
+          type: string
+          description: Непустой непрозрачный идентификатор.
+          minLength: 1
+        title:
+          type: string
+          description: Короткое название проблемы.
+          minLength: 1
+        description:
+          type: string
+          description: Описание, подтверждаемое исходными отзывами.
+          minLength: 1
+        review_count:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Число уникальных отзывов в группе.
+        review_share:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+          description: Доля от всех отзывов набора, от 0 до 1.
+        average_rating:
+          type:
+          - number
+          - 'null'
+          minimum: 1
+          maximum: 5
+          description: Среднее по имеющимся оценкам. При отсутствии оценок равно null.
+        priority:
+          $ref: '#/components/schemas/IssuePriority'
+    IssueDetails:
+      description: Проблема со всеми подтверждающими отзывами.
+      allOf:
+      - $ref: '#/components/schemas/Issue'
+      - type: object
+        required:
+        - reviews
+        properties:
+          reviews:
+            type: array
+            items:
+              $ref: '#/components/schemas/IssueReview'
+            minItems: 1
+            maxItems: 1000
+            description: Уникальные исходные отзывы в порядке CSV.
+    IssuePriority:
+      type: string
+      enum:
+      - high
+      - medium
+      - low
+      description: 'Приоритет по распространённости: high при доле ≥ 0.15, medium при 0.05 ≤ доля < 0.15, low
+        при доле < 0.05.'
+    ApiError:
+      type: object
+      description: Формат ошибки HTTP для описанных маршрутов.
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              enum:
+              - INVALID_CSV
+              - EMPTY_DATASET
+              - INVALID_FILE_TYPE
+              - FILE_TOO_LARGE
+              - TOO_MANY_REVIEWS
+              - VALIDATION_ERROR
+              - DATASET_NOT_FOUND
+              - ANALYSIS_NOT_FOUND
+              - ANALYSIS_NOT_COMPLETED
+              - ISSUE_NOT_FOUND
+              - ANALYSIS_FAILED
+              - ANALYSIS_TIMEOUT
+              - LLM_UNAVAILABLE
+              - INTERNAL_ERROR
+              - ANALYSIS_BUSY
+            message:
+              type: string
+              minLength: 1

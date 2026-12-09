@@ -1,0 +1,15 @@
+{
+  "analysis_id": "analysis_002",
+  "status": "completed",
+  "stage": null,
+  "progress": 100,
+  "summary": {
+    "total_reviews": 2,
+    "negative_reviews": null,
+    "reviews_with_issues": 0,
+    "average_rating": null,
+    "total_issues": 0,
+    "duration_seconds": 2.1
+  },
+  "issues": []
+}

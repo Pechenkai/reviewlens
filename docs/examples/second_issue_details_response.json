@@ -1,0 +1,31 @@
+{
+  "id": "issue_002",
+  "title": "Задержка уведомлений",
+  "description": "Пользователи сообщают, что push-уведомления приходят с задержкой.",
+  "review_count": 2,
+  "review_share": 0.4,
+  "average_rating": 2.5,
+  "priority": "high",
+  "reviews": [
+    {
+      "id": "review_001",
+      "text": "После обновления не могу войти, а уведомления приходят с задержкой.",
+      "rating": 1,
+      "date": "2026-12-01",
+      "url": null,
+      "evidence": [
+        "уведомления приходят с задержкой"
+      ]
+    },
+    {
+      "id": "review_004",
+      "text": "Push notifications arrive several minutes late.",
+      "rating": 4,
+      "date": "2026-12-03",
+      "url": null,
+      "evidence": [
+        "Push notifications arrive several minutes late."
+      ]
+    }
+  ]
+}

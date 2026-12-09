@@ -1,0 +1,43 @@
+{
+  "dataset_id": "dataset_001",
+  "filename": "reviews.csv",
+  "total_reviews": 5,
+  "average_rating": 3.0,
+  "preview": [
+    {
+      "id": "review_001",
+      "text": "После обновления не могу войти, а уведомления приходят с задержкой.",
+      "rating": 1,
+      "date": "2026-12-01",
+      "url": null
+    },
+    {
+      "id": "review_002",
+      "text": "После ввода пароля приложение возвращает меня на экран входа.",
+      "rating": 2,
+      "date": "2026-12-02",
+      "url": "https://example.com/reviews/2"
+    },
+    {
+      "id": "review_003",
+      "text": "Хорошее приложение, но после последнего обновления не удаётся авторизоваться.",
+      "rating": 5,
+      "date": null,
+      "url": null
+    },
+    {
+      "id": "review_004",
+      "text": "Push notifications arrive several minutes late.",
+      "rating": 4,
+      "date": "2026-12-03",
+      "url": null
+    },
+    {
+      "id": "review_005",
+      "text": "Удобное приложение, но при экспорте отчёта файл не создаётся.",
+      "rating": null,
+      "date": null,
+      "url": null
+    }
+  ]
+}
