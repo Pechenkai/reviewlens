@@ -1,0 +1,22 @@
+{
+  "dataset_id": "dataset_002",
+  "filename": "positive_reviews.csv",
+  "total_reviews": 2,
+  "average_rating": null,
+  "preview": [
+    {
+      "id": "review_006",
+      "text": "Отличное приложение, всё работает.",
+      "rating": null,
+      "date": null,
+      "url": null
+    },
+    {
+      "id": "review_007",
+      "text": "Works well for me.",
+      "rating": null,
+      "date": null,
+      "url": null
+    }
+  ]
+}

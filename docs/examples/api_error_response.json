@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "INVALID_CSV",
+    "message": "CSV-файл не содержит обязательную колонку text."
+  }
+}

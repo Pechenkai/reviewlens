@@ -1,0 +1,43 @@
+{
+  "analysis_id": "analysis_001",
+  "status": "completed",
+  "stage": null,
+  "progress": 100,
+  "summary": {
+    "total_reviews": 5,
+    "negative_reviews": 2,
+    "reviews_with_issues": 5,
+    "average_rating": 3.0,
+    "total_issues": 3,
+    "duration_seconds": 12.4
+  },
+  "issues": [
+    {
+      "id": "issue_001",
+      "title": "Ошибки при входе",
+      "description": "Пользователи сообщают, что не могут войти в аккаунт или возвращаются на экран входа.",
+      "review_count": 3,
+      "review_share": 0.6,
+      "average_rating": 2.6666666666666665,
+      "priority": "high"
+    },
+    {
+      "id": "issue_002",
+      "title": "Задержка уведомлений",
+      "description": "Пользователи сообщают, что push-уведомления приходят с задержкой.",
+      "review_count": 2,
+      "review_share": 0.4,
+      "average_rating": 2.5,
+      "priority": "high"
+    },
+    {
+      "id": "issue_003",
+      "title": "Не создаётся файл экспорта",
+      "description": "При экспорте отчёта файл не создаётся.",
+      "review_count": 1,
+      "review_share": 0.2,
+      "average_rating": null,
+      "priority": "high"
+    }
+  ]
+}

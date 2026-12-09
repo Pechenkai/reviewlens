@@ -1,0 +1,12 @@
+{
+  "analysis_id": "analysis_003",
+  "status": "failed",
+  "stage": null,
+  "progress": null,
+  "summary": null,
+  "issues": [],
+  "error": {
+    "code": "LLM_UNAVAILABLE",
+    "message": "Анализатор временно недоступен."
+  }
+}
