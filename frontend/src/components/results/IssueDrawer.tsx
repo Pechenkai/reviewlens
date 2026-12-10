@@ -222,7 +222,7 @@ export function IssueDrawer({
                 </Button>
               )}
             </ErrorNotice>
-          ) : details.data?.reviews.length ? (
+          ) : details.data?.reviews?.length ? (
             <ul className="evidence-list">
               {details.data.reviews.map((review) => (
                 <ReviewCard key={review.id} review={review} />

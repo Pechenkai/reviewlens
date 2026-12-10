@@ -371,8 +371,57 @@ it('respects Retry-After before enabling another start attempt', async () => {
   expect(screen.getByRole('alert').textContent).toBe(
     'Другой анализ ещё выполняется.',
   )
-  expect(button('Запустить анализ').disabled).toBe(true)
+  expect(button('Повторить запуск').disabled).toBe(true)
   await tick(2_000)
-  expect(button('Запустить анализ').disabled).toBe(false)
+  expect(button('Повторить запуск').disabled).toBe(false)
   expect(transport.createAnalysis).toHaveBeenCalledTimes(1)
+})
+
+it('retries a failed upload from the same source after the backend becomes reachable', async () => {
+  const user = userEvent.setup()
+  const file = new File(['text\nХорошо'], 'reviews.csv')
+  transport.uploadReviews
+    .mockRejectedValueOnce(
+      new ApiRequestError('NETWORK_ERROR', 'Сервер недоступен.'),
+    )
+    .mockResolvedValueOnce(dataset)
+  render(<App />)
+  await user.upload(screen.getByLabelText<HTMLInputElement>('CSV-файл'), file)
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Сервер недоступен.',
+  )
+  await user.click(button('Повторить загрузку'))
+
+  expect(
+    await screen.findByRole('table', { name: 'Предпросмотр отзывов' }),
+  ).toBeTruthy()
+  expect(transport.uploadReviews.mock.calls).toEqual([[file], [file]])
+})
+
+it('recovers from a rejected analysis start and keeps the accepted dataset', async () => {
+  vi.useFakeTimers()
+  transport.createAnalysis
+    .mockRejectedValueOnce(
+      new ApiRequestError(
+        'LLM_UNAVAILABLE',
+        'Анализатор временно недоступен.',
+        503,
+      ),
+    )
+    .mockResolvedValueOnce(accepted)
+  transport.getAnalysis.mockResolvedValueOnce(completed)
+
+  await startFromDemo()
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Анализатор временно недоступен.',
+  )
+  expect(transport.getAnalysis).not.toHaveBeenCalled()
+  fireEvent.click(button('Повторить запуск'))
+  await tick()
+
+  expect(screen.getByRole('heading', { name: 'Анализ завершён' })).toBeTruthy()
+  expect(transport.createAnalysis.mock.calls).toEqual([
+    [{ dataset_id: dataset.dataset_id }],
+    [{ dataset_id: dataset.dataset_id }],
+  ])
 })

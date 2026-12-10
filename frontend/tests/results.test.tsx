@@ -246,3 +246,29 @@ it('offers a new dataset after the backend loses the analysis', async () => {
   )
   expect(onReset).toHaveBeenCalledOnce()
 })
+
+it('omits absent review metadata and skips links outside HTTP(S)', async () => {
+  getIssueDetails.mockResolvedValueOnce({
+    ...authDetails,
+    reviews: [
+      {
+        ...authDetails.reviews[0],
+        rating: null,
+        date: null,
+        url: 'javascript:example()',
+      },
+    ],
+  })
+  show()
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Открыть проблему «Ошибки при входе»' }),
+  )
+  const drawer = within(screen.getByRole('dialog'))
+
+  expect((await drawer.findByRole('blockquote')).textContent).toBe(
+    authDetails.reviews[0].text,
+  )
+  expect(drawer.queryByRole('link')).toBeNull()
+  expect(drawer.queryByLabelText(/Оценка \d из 5/)).toBeNull()
+  expect(drawer.queryByText('01.12.2026')).toBeNull()
+})

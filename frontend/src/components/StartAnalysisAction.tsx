@@ -49,7 +49,9 @@ export function StartAnalysisAction({
           ? 'Запускаем анализ…'
           : retry
             ? 'Повторить анализ'
-            : 'Запустить анализ'}
+            : startError
+              ? 'Повторить запуск'
+              : 'Запустить анализ'}
         {!retry && !isStarting && (
           <ArrowRight aria-hidden="true" className="button-end" size={16} />
         )}
