@@ -7,6 +7,12 @@ const percent = new Intl.NumberFormat('ru-RU', {
   style: 'percent',
   maximumFractionDigits: 1,
 })
+const duration = new Intl.NumberFormat('ru-RU', {
+  style: 'unit',
+  unit: 'second',
+  unitDisplay: 'short',
+  maximumFractionDigits: 1,
+})
 const date = new Intl.DateTimeFormat('ru-RU', {
   day: '2-digit',
   month: '2-digit',
@@ -18,6 +24,7 @@ const plural = new Intl.PluralRules('ru-RU')
 export const formatInteger = (value: number) => integer.format(value)
 export const formatRating = (value: number) => rating.format(value)
 export const formatShare = (value: number) => percent.format(value)
+export const formatDuration = (value: number) => duration.format(value)
 export const formatDate = (value: string) =>
   date.format(new Date(value + 'T00:00:00Z'))
 

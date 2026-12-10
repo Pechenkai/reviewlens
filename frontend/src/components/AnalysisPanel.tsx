@@ -40,6 +40,7 @@ export function AnalysisPanel({
     analysis.analysis_id,
   )
   const result = statusQuery.data
+  const showDashboard = result?.status === 'completed' && !statusQuery.error
   let content
 
   if (statusQuery.error) {
@@ -86,7 +87,14 @@ export function AnalysisPanel({
       </section>
     )
   } else if (result?.status === 'completed') {
-    content = <AnalysisResults result={result} />
+    content = (
+      <AnalysisResults
+        key={result.analysis_id}
+        result={result}
+        filename={dataset.filename}
+        onReset={start.onReset}
+      />
+    )
   } else if (result?.status === 'failed') {
     content = (
       <section
@@ -171,14 +179,14 @@ export function AnalysisPanel({
   }
 
   return (
-    <div className="work-grid">
+    <div className={showDashboard ? undefined : 'work-grid'}>
       {content}
       <span className="sr-only" role="status">
         {result?.status === 'completed'
           ? 'Анализ завершён. Результаты готовы.'
           : ''}
       </span>
-      <DatasetSummary dataset={dataset} />
+      {!showDashboard && <DatasetSummary dataset={dataset} />}
     </div>
   )
 }

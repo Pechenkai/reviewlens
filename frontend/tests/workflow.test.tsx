@@ -233,8 +233,10 @@ it('starts once, polls backend stages and stops with a rendered report', async (
 
   await tick(2_000)
   expect(screen.getByRole('heading', { name: 'Анализ завершён' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Ошибки при входе' })).toBeTruthy()
-  expect(screen.getByText('3 отзыва · 60 %')).toBeTruthy()
+  expect(
+    screen.getByRole('rowheader', { name: 'Ошибки при входе' }),
+  ).toBeTruthy()
+  expect(screen.getByRole('cell', { name: /^60\s%$/ })).toBeTruthy()
   await tick(8_000)
   expect(transport.getAnalysis).toHaveBeenCalledTimes(3)
 })

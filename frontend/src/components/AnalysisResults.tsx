@@ -1,72 +1,113 @@
-import { CheckCircle2 } from 'lucide-react'
-import type { AnalysisResult, IssuePriority } from '../api/types'
-import { formatInteger, formatReviewCount, formatShare } from '../lib/format'
+import {
+  CheckCircle2,
+  Clock3,
+  FileText,
+  ListFilter,
+  MessageSquareWarning,
+  Star,
+} from 'lucide-react'
+import { useState } from 'react'
+import type { AnalysisResult, Issue } from '../api/types'
+import { formatDuration, formatInteger, formatRating } from '../lib/format'
+import { IssueDrawer } from './results/IssueDrawer'
+import { IssueTable } from './results/IssueTable'
+import './results/results.css'
 
-const priorityLabels: Record<IssuePriority, string> = {
-  high: 'Высокий',
-  medium: 'Средний',
-  low: 'Низкий',
-}
+type CompletedResult = Extract<AnalysisResult, { status: 'completed' }>
 
 export function AnalysisResults({
   result,
+  filename,
+  onReset,
 }: {
-  result: Extract<AnalysisResult, { status: 'completed' }>
+  result: CompletedResult
+  filename: string
+  onReset: () => void
 }) {
+  const [selectedIssue, setSelectedIssue] = useState<Issue | null>(null)
+  const { summary, issues } = result
+  const metrics = [
+    {
+      label: 'Проанализировано отзывов',
+      value: formatInteger(summary.total_reviews),
+      icon: FileText,
+    },
+    {
+      label: 'Средняя оценка',
+      value:
+        summary.average_rating === null
+          ? null
+          : formatRating(summary.average_rating),
+      unit: '/ 5',
+      icon: Star,
+    },
+    {
+      label: 'Отзывов с проблемами',
+      value: formatInteger(summary.reviews_with_issues),
+      icon: MessageSquareWarning,
+    },
+    {
+      label: 'Выявлено проблем',
+      value: formatInteger(summary.total_issues),
+      icon: ListFilter,
+    },
+    {
+      label: 'Время анализа',
+      value: formatDuration(summary.duration_seconds),
+      icon: Clock3,
+    },
+  ]
+
   return (
-    <section className="panel result-panel" aria-labelledby="result-title">
-      <div className="analysis-heading">
+    <section className="dashboard" aria-labelledby="result-title">
+      <div className="dashboard-heading">
         <span className="analysis-symbol analysis-symbol--success">
-          <CheckCircle2 aria-hidden="true" size={27} />
+          <CheckCircle2 aria-hidden="true" size={25} />
         </span>
         <div>
           <h2 id="result-title">Анализ завершён</h2>
-          <p className="panel-description">
-            Проверено {formatReviewCount(result.summary.total_reviews)}.
+          <p>
+            Источник данных{' '}
+            <span className="dashboard-heading__filename">{filename}</span>
           </p>
         </div>
       </div>
 
-      <dl className="result-metrics">
-        <div>
-          <dt>Выявлено проблем</dt>
-          <dd>{formatInteger(result.summary.total_issues)}</dd>
-        </div>
-        <div>
-          <dt>Отзывов с проблемами</dt>
-          <dd>{formatInteger(result.summary.reviews_with_issues)}</dd>
-        </div>
+      <dl className="dashboard-metrics" aria-label="Сводка анализа">
+        {metrics.map(({ label, value, unit, icon: Icon }) => (
+          <div className="dashboard-metric" key={label}>
+            <dt>
+              <span className="panel-icon">
+                <Icon aria-hidden="true" size={17} />
+              </span>
+              {label}
+            </dt>
+            <dd>
+              {value === null ? (
+                <span aria-label="Нет оценок">—</span>
+              ) : (
+                <>
+                  {value}
+                  {unit && (
+                    <span className="dashboard-metric__unit"> {unit}</span>
+                  )}
+                </>
+              )}
+            </dd>
+          </div>
+        ))}
       </dl>
 
-      {result.issues.length ? (
-        <div className="result-issues">
-          <h3>Выявленные проблемы</h3>
-          <ul className="issue-list">
-            {result.issues.map((issue) => (
-              <li className="issue-list__item" key={issue.id}>
-                <div className="issue-list__heading">
-                  <h4>{issue.title}</h4>
-                  <span
-                    className={`priority priority--${issue.priority}`}
-                    title="Приоритет по распространённости"
-                  >
-                    <span className="sr-only">
-                      Приоритет по распространённости.{' '}
-                    </span>
-                    {priorityLabels[issue.priority]}
-                  </span>
-                </div>
-                <p>{issue.description}</p>
-                <div className="issue-list__count">
-                  {formatReviewCount(issue.review_count)} ·{' '}
-                  {formatShare(issue.review_share)}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <p className="empty-report">В отзывах не найдено проблем.</p>
+      <IssueTable issues={issues} onOpenIssue={setSelectedIssue} />
+
+      {selectedIssue && (
+        <IssueDrawer
+          key={selectedIssue.id}
+          analysisId={result.analysis_id}
+          issue={selectedIssue}
+          onClose={() => setSelectedIssue(null)}
+          onReset={onReset}
+        />
       )}
     </section>
   )

@@ -1,0 +1,365 @@
+.dashboard {
+  display: grid;
+  gap: 20px;
+}
+
+.dashboard-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-heading .analysis-symbol {
+  width: 44px;
+  height: 44px;
+}
+
+.dashboard-heading h2 {
+  font-size: 19px;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+}
+
+.dashboard-heading p {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-heading__filename {
+  margin-left: 4px;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dashboard-metric {
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 15px;
+  background: white;
+  box-shadow: 0 2px 6px #232b570b;
+}
+
+.dashboard-metric .panel-icon {
+  width: 33px;
+  height: 33px;
+  margin-bottom: 8px;
+}
+
+.dashboard-metric dt {
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.dashboard-metric dd {
+  margin-top: 4px;
+  font-size: 25px;
+  font-weight: 720;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-metric__unit {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 530;
+}
+
+.issue-table-panel {
+  padding: 0;
+}
+
+.issue-table-header {
+  padding: 20px 24px;
+}
+
+.issue-table-header h3 {
+  font-size: 19px;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+}
+
+.issue-table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.issue-table th,
+.issue-table td {
+  border-top: 1px solid var(--color-line);
+  padding: 9px 13px;
+  vertical-align: middle;
+}
+
+.issue-table th:first-child {
+  min-width: 180px;
+  width: 48%;
+  padding-left: 24px;
+  overflow-wrap: anywhere;
+}
+
+.issue-table th:last-child,
+.issue-table td:last-child {
+  padding-right: 24px;
+  text-align: right;
+}
+
+.issue-table thead {
+  background: #f7f8fc;
+  color: var(--color-muted);
+}
+
+.issue-table thead th {
+  font-weight: 640;
+}
+
+.issue-table tbody th {
+  font-weight: 650;
+}
+
+.issue-table tbody tr {
+  cursor: pointer;
+}
+
+.issue-table tbody tr:hover,
+.issue-table tbody tr:focus-within {
+  background: #faf9ff;
+}
+
+.issue-table td:not(:last-child) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.issue-table__open,
+.issue-drawer__close {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: white;
+  color: var(--color-ink);
+}
+
+.issue-table__open:hover,
+.issue-drawer__close:hover {
+  border-color: #ded8fb;
+  background: var(--color-accent-wash);
+  color: var(--color-accent-hover);
+}
+
+.results-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-top: 1px solid var(--color-line);
+  padding: 20px 24px;
+  font-size: 14px;
+}
+
+.results-empty p {
+  margin-bottom: 3px;
+  font-weight: 650;
+}
+
+.results-empty div > span {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+body:has(.issue-drawer[open]) {
+  overflow: hidden;
+}
+
+.issue-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(570px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--color-line);
+  background: white;
+  color: var(--color-ink);
+  box-shadow: -10px 0 40px #18173123;
+}
+
+.issue-drawer::backdrop {
+  background: #191c2e55;
+}
+
+.issue-drawer__inner {
+  min-height: 100%;
+  padding: 20px 25px 30px;
+}
+
+.issue-drawer__top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 14px;
+  margin: -8px -8px 0;
+  padding: 8px;
+  background: white;
+}
+
+.issue-drawer h2 {
+  overflow-wrap: anywhere;
+  font-size: 24px;
+  font-weight: 710;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.issue-drawer__priority {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.issue-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.issue-metrics > div {
+  padding: 10px 11px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: #f8f8fc;
+}
+
+.issue-metrics dt {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.issue-metrics dd {
+  margin-top: 3px;
+  font-size: 17px;
+  font-weight: 670;
+}
+
+.issue-drawer__description,
+.issue-drawer__reviews {
+  margin-top: 20px;
+}
+
+.issue-drawer h3 {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 680;
+}
+
+.issue-drawer__description p,
+.evidence-status {
+  overflow-wrap: anywhere;
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.evidence-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.evidence-list {
+  display: grid;
+  gap: 9px;
+  margin-top: 9px;
+}
+
+.evidence-card {
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: #f9f9fd;
+}
+
+.evidence-card__meta,
+.evidence-card a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.evidence-card__meta {
+  margin-bottom: 5px;
+  color: var(--color-muted);
+}
+
+.evidence-card__meta time {
+  margin-left: auto;
+}
+
+.evidence-card blockquote {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.evidence-card mark {
+  border-radius: 2px;
+  background: #e8e2ff;
+  color: inherit;
+}
+
+.evidence-card a {
+  width: fit-content;
+  margin-top: 6px;
+  color: var(--color-accent-hover);
+  font-weight: 620;
+}
+
+.evidence-card a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 880px) {
+  .dashboard-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .dashboard-metric {
+    padding: 12px;
+  }
+
+  .issue-table-header,
+  .results-empty,
+  .issue-drawer__inner {
+    padding-inline: 16px;
+  }
+}
