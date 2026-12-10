@@ -9,6 +9,7 @@ import {
 import { useState } from 'react'
 import type { AnalysisResult, Issue } from '../api/types'
 import { formatDuration, formatInteger, formatRating } from '../lib/format'
+import { IssueChart } from './results/IssueChart'
 import { IssueDrawer } from './results/IssueDrawer'
 import { IssueTable } from './results/IssueTable'
 import './results/results.css'
@@ -98,6 +99,7 @@ export function AnalysisResults({
         ))}
       </dl>
 
+      <IssueChart issues={issues} onOpenIssue={setSelectedIssue} />
       <IssueTable issues={issues} onOpenIssue={setSelectedIssue} />
 
       {selectedIssue && (

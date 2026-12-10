@@ -272,3 +272,65 @@ it('omits absent review metadata and skips links outside HTTP(S)', async () => {
   expect(drawer.queryByLabelText(/Оценка \d из 5/)).toBeNull()
   expect(drawer.queryByText('01.12.2026')).toBeNull()
 })
+
+it('combines case-insensitive search, priority and sorting, then resets the controls', async () => {
+  const user = userEvent.setup()
+  show()
+  const labels = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('rowheader')
+      .map((header) => header.textContent)
+  const search = screen.getByRole('searchbox', { name: 'Поиск по названию' })
+  const priority = screen.getByRole('combobox', { name: 'Приоритет' })
+  const sorting = screen.getByRole('combobox', { name: 'Сортировка' })
+  const reset = screen.getByRole('button', { name: 'Сбросить фильтры' })
+
+  await user.selectOptions(sorting, 'rating')
+  expect(labels()).toEqual([
+    result.issues[1].title,
+    result.issues[0].title,
+    result.issues[2].title,
+  ])
+  await user.selectOptions(sorting, 'count')
+  expect(labels()).toEqual(result.issues.map(({ title }) => title))
+  await user.selectOptions(sorting, 'share')
+  expect(labels()).toEqual(result.issues.map(({ title }) => title))
+
+  await user.type(search, ' ВХОДЕ ')
+  expect(labels()).toEqual([result.issues[0].title])
+  await user.selectOptions(priority, 'medium')
+  expect(screen.getByText('Проблемы не найдены.')).toBeTruthy()
+  expect(screen.queryByRole('table')).toBeNull()
+
+  await user.click(reset)
+  expect(labels()).toEqual(result.issues.map(({ title }) => title))
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Сбросить фильтры' })
+      .disabled,
+  ).toBe(true)
+})
+
+it('keeps chart ranking based on total affected reviews and opens the same drawer', async () => {
+  const user = userEvent.setup()
+  const changed = { ...result.issues[2], review_count: 7 }
+  getIssueDetails.mockResolvedValueOnce({
+    ...authDetails,
+    title: changed.title,
+    id: changed.id,
+  })
+  show({ ...result, issues: [changed, result.issues[0], result.issues[1]] })
+
+  const chart = within(
+    screen.getByRole('region', { name: 'Распространённость проблем' }),
+  )
+  expect(chart.getAllByRole('button')[0].textContent).toBe(changed.title)
+  await user.click(
+    chart.getByRole('button', { name: /Не создаётся файл экспорта/ }),
+  )
+  await within(screen.getByRole('dialog')).findAllByRole('blockquote')
+  expect(getIssueDetails).toHaveBeenCalledWith(
+    result.analysis_id,
+    changed.id,
+    expect.any(AbortSignal),
+  )
+})
