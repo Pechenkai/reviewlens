@@ -1,5 +1,5 @@
 import { ArrowUpRight, ListChecks, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Issue } from '../../api/types'
 import { formatInteger, formatRating, formatShare } from '../../lib/format'
 import { Button } from '../ui'
@@ -14,6 +14,8 @@ export function IssueTable({
   issues: Issue[]
   onOpenIssue: (issue: Issue) => void
 }) {
+  const priorityId = useId()
+  const orderId = useId()
   const [search, setSearch] = useState('')
   const [priority, setPriority] = useState<PriorityFilter>('all')
   const [order, setOrder] = useState<IssueOrder>('priority')
@@ -51,9 +53,10 @@ export function IssueTable({
               />
             </span>
           </label>
-          <label className="issue-filter">
-            <span>Приоритет</span>
+          <div className="issue-filter">
+            <label htmlFor={priorityId}>Приоритет</label>
             <select
+              id={priorityId}
               value={priority}
               onChange={(event) =>
                 setPriority(event.currentTarget.value as PriorityFilter)
@@ -66,10 +69,11 @@ export function IssueTable({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="issue-filter">
-            <span>Сортировка</span>
+          </div>
+          <div className="issue-filter">
+            <label htmlFor={orderId}>Сортировка</label>
             <select
+              id={orderId}
               value={order}
               onChange={(event) =>
                 setOrder(event.currentTarget.value as IssueOrder)
@@ -80,7 +84,7 @@ export function IssueTable({
               <option value="share">По доле отзывов</option>
               <option value="rating">По оценке, сначала низкие</option>
             </select>
-          </label>
+          </div>
           <Button variant="ghost" disabled={!isFiltered} onClick={reset}>
             Сбросить фильтры
           </Button>

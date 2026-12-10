@@ -321,7 +321,7 @@ it('keeps chart ranking based on total affected reviews and opens the same drawe
   show({ ...result, issues: [changed, result.issues[0], result.issues[1]] })
 
   const chart = within(
-    screen.getByRole('region', { name: 'Распространённость проблем' }),
+    await screen.findByRole('region', { name: 'Распространённость проблем' }),
   )
   expect(chart.getAllByRole('button')[0].textContent).toBe(changed.title)
   await user.click(

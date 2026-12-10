@@ -78,6 +78,10 @@
   padding: 0;
 }
 
+.issue-table-panel .table-scroll {
+  position: relative;
+}
+
 .issue-table-header {
   padding: 20px 24px;
 }
@@ -453,6 +457,10 @@ body:has(.issue-drawer[open]) {
 .issue-chart__rows,
 .issue-chart__bars {
   min-width: 0;
+}
+
+.issue-chart__bars {
+  overflow-x: clip;
 }
 
 .issue-chart__rows li,

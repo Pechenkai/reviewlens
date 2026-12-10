@@ -6,13 +6,32 @@ import {
   MessageSquareWarning,
   Star,
 } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { AnalysisResult, Issue } from '../api/types'
 import { formatDuration, formatInteger, formatRating } from '../lib/format'
-import { IssueChart } from './results/IssueChart'
 import { IssueDrawer } from './results/IssueDrawer'
 import { IssueTable } from './results/IssueTable'
 import './results/results.css'
+
+function ChartStatus({ unavailable = false }: { unavailable?: boolean }) {
+  return (
+    <section className="panel issue-chart">
+      <h3>Распространённость проблем</h3>
+      <p className="panel-description" role="status">
+        {unavailable
+          ? 'Диаграмма недоступна. Данные можно посмотреть в таблице.'
+          : 'Загружаем диаграмму…'}
+      </p>
+    </section>
+  )
+}
+
+const IssueChart = lazy(() =>
+  import('./results/IssueChart').then(
+    ({ IssueChart }) => ({ default: IssueChart }),
+    () => ({ default: () => <ChartStatus unavailable /> }),
+  ),
+)
 
 type CompletedResult = Extract<AnalysisResult, { status: 'completed' }>
 
@@ -99,7 +118,11 @@ export function AnalysisResults({
         ))}
       </dl>
 
-      <IssueChart issues={issues} onOpenIssue={setSelectedIssue} />
+      {issues.length > 0 && (
+        <Suspense fallback={<ChartStatus />}>
+          <IssueChart issues={issues} onOpenIssue={setSelectedIssue} />
+        </Suspense>
+      )}
       <IssueTable issues={issues} onOpenIssue={setSelectedIssue} />
 
       {selectedIssue && (
