@@ -1,150 +1,103 @@
 # ReviewLens
 
-AI-powered customer feedback analytics platform that helps product teams
-discover customer problems, track emerging issues, and prioritize product
-improvements.
+ReviewLens превращает CSV с отзывами о мобильном приложении в карту пользовательских проблем. Продакт-менеджер видит, сколько отзывов подтверждает каждую проблему, и может открыть оригинальные тексты с выделенными цитатами.
 
-## Overview
+Учебный MVP для курса ВШЭ «Быстрое создание MVP с помощью AI». Гипотеза проекта состоит в том, что группировка жалоб с подтверждающими отзывами сокращает время ручного анализа. Ход проверки описан в [Lean Canvas](docs/lean-canvas/lean-canvas.md) и [отчёте об оценке](docs/evaluation.md).
 
-ReviewLens transforms unstructured customer feedback into structured,
-actionable insights using Natural Language Processing (NLP), machine
-learning, and Large Language Models (LLMs).
+## Быстрый запуск
 
-Instead of manually reading hundreds of reviews, product teams can
-automatically identify recurring problems, understand their scale,
-and track how customer sentiment changes over time.
+Нужны **Python 3.12**, **uv**, **Node.js 22.13+ из ветки 22 или Node.js 24+** и **npm**. Для запуска через Gemini нужен собственный ключ проекта Google AI Studio с доступом к бесплатной квоте и отключённым биллингом. FakeLLM работает без ключа и запросов к провайдеру.
 
-## Problem
+Команды рассчитаны на копию репозитория, где есть оба каталога, `backend/` и `frontend/`, с полной реализацией анализа. В `main` они будут доступны после слияния frontend и backend PR. Снимки, проверенные вместе до слияния, описаны в [отчёте об интеграции](docs/integration-report.md). [Frontend PR #19](https://github.com/Pechenkai/reviewlens/pull/19)
 
-Digital products generate large volumes of customer feedback through
-app stores, support tickets, surveys, and other channels.
+### 1. Запустите backend
 
-Analyzing this feedback manually creates several challenges:
+В первом терминале из корня проекта установите зависимости:
 
-- Reviewing large volumes of feedback is time-consuming.
-- Similar complaints are expressed in different ways.
-- Recurring problems remain hidden among individual reviews.
-- Emerging issues are often detected too late.
-- Product teams struggle to prioritize improvements based on feedback.
+```bash
+cd backend
+uv sync --locked --python 3.12
+```
 
-Traditional sentiment analysis identifies whether feedback is positive
-or negative, but does not necessarily explain what needs to be improved.
+Для реального анализа создайте локальный файл окружения:
 
-## Solution
+```bash
+test -e .env || cp .env.example .env
+```
 
-ReviewLens automatically analyzes customer feedback, identifies
-semantically similar complaints, groups them into meaningful topics,
-and presents the results through an analytical dashboard.
+Получите ключ и впишите его в `LLM_API_KEY` в `backend/.env`. В шаблоне уже указаны Gemini 3.1 Flash-Lite, `json_schema` и origin frontend `http://localhost:5173`. Храните ключ только в локальном файле backend. [Ключи Google AI Studio](https://aistudio.google.com/apikey) · [Настройки LLM и квот](backend/docs/llm.md)
 
-The platform helps answer key product questions:
+```bash
+uv run --locked --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-- What problems do customers experience most frequently?
-- Which issues are becoming more common?
-- What do customers like and dislike about the product?
-- What improvements should the product team investigate first?
-- Which customer reviews support these findings?
+Для проверки интерфейса без внешнего LLM запустите backend командой ниже вместо предыдущей. FakeLLM использует предопределённые ответы для синтетических примеров.
 
-## Key Features
+```bash
+PYTHONPATH=tests uv run --locked python -c 'import uvicorn; from app.main import create_app; from test_analysis_api import run_pipeline; uvicorn.run(create_app(analysis_runner=run_pipeline), host="127.0.0.1", port=8000)'
+```
 
-### Automated Issue Discovery
+Проверка доступности — [GET /health](http://127.0.0.1:8000/health). Интерактивная документация — [Swagger UI](http://127.0.0.1:8000/docs).
 
-Identify recurring customer problems without predefined categories
-using semantic embeddings and text clustering.
+### 2. Запустите frontend в HTTP-режиме
 
-### Feedback Summarization
+Во втором терминале из корня проекта:
 
-Generate concise descriptions of customer problems using LLMs,
-supported by references to original reviews.
+```bash
+cd frontend
+npm ci
+VITE_USE_MOCK_API=false VITE_API_BASE_URL=http://127.0.0.1:8000 npm run dev
+```
 
-### Sentiment and Aspect Analysis
+Откройте [http://localhost:5173](http://localhost:5173). Если меняете адрес страницы Vite, обновите `REVIEWLENS_FRONTEND_ORIGIN` при запуске backend. Для CORS должны совпадать схема, хост и порт страницы. `localhost` и `127.0.0.1` — разные origin. Браузерный mock для отдельной репетиции включается через `VITE_USE_MOCK_API=true`. В HTTP-режиме ошибки backend отображаются в интерфейсе. [Frontend README](frontend/README.md)
 
-Analyze customer sentiment toward specific product features
-rather than assigning a single sentiment score to an entire review.
+### 3. Проверьте основной сценарий
 
-### Issue Prioritization
+Создайте небольшой синтетический CSV. FakeLLM распознает первую жалобу. Тот же файл подходит для первого запуска с Gemini.
 
-Rank detected problems based on their frequency, severity,
-and dynamics over time.
+```bash
+printf 'text,rating\nLogin fails.,5\nWorks well.,5\n' > /tmp/reviewlens-smoke.csv
+```
 
-### Emerging Issue Detection
+1. Выберите этот файл на экране загрузки и проверьте предпросмотр.
+2. Нажмите «Запустить анализ». Интерфейс опрашивает backend и автоматически открывает готовый отчёт.
+3. Сверьте число отзывов и откройте проблему из таблицы или диаграммы. Карточка показывает оригинал отзыва и дословный фрагмент, который подтверждает проблему.
+4. Закройте карточку и нажмите «Новый анализ», чтобы вернуться к загрузке.
 
-Identify unusual increases in complaints and discover newly
-emerging problems.
+Кнопка «Попробовать на демо-данных» загружает серверную выборку из 200 отзывов. Для первого прогона с Gemini используйте небольшой CSV из примера. Время анализа всей демо-выборки в пределах бесплатной квоты пока не подтверждено. [Сценарий демонстрации](frontend/DEMO.md) · [Результаты браузерных проверок](docs/integration-report.md)
 
-### Analytics Dashboard
+## Архитектура MVP
 
-Explore feedback topics, sentiment distributions, issue trends,
-and original customer reviews through an interactive interface.
+- **Frontend.** React, TypeScript и Vite. После загрузки CSV интерфейс показывает предпросмотр, опрашивает статус анализа и отображает отчёт с диаграммой, списком проблем и карточками.
+- **Backend.** FastAPI валидирует CSV, запускает анализ в фоне и обслуживает статусы и результаты. Поддерживаются файлы UTF-8 и UTF-8 с BOM до 5 000 000 байт и 1 000 отзывов. Обязательна колонка `text`, колонки `rating`, `date`, `url` и `id` необязательны. [Контракт 1.0.0](docs/api_contract.md) · [OpenAPI](docs/openapi.yaml)
+- **ML.** Рабочая конфигурация `v1/A1` последовательно извлекает атомарные жалобы, группирует их и формирует сводки в Gemini. Backend проверяет идентификаторы и дословность подтверждающих цитат, затем программно рассчитывает статистику. Доля проблемы равна числу подтверждающих её отзывов, делённому на число всех проанализированных отзывов. Один отзыв может подтверждать несколько проблем. Приоритет отражает распространённость. Ручная оценка качества остаётся в работе. [Описание пайплайна](backend/docs/ml.md) · [Оценка ML](docs/evaluation.md)
 
-## Target Audience
+MVP рассчитан на локальный запуск одного backend-процесса и один активный анализ. Наборы и результаты хранятся в памяти и очищаются при перезапуске. Автоматический сбор отзывов, авторизация, мониторинг динамики и облачное развёртывание остаются за рамками проекта. [Лимиты и устройство backend](backend/README.md)
 
-- Product managers
-- Customer experience teams
-- Mobile application developers
-- SaaS companies
-- Product and business analysts
+## Данные и инструменты AI
 
-The initial target audience is small and medium-sized digital product
-teams that receive substantial customer feedback but lack dedicated
-resources for its systematic analysis.
+Серверная демо-выборка и экспериментальные выборки содержат отзывы о Perplexity AI из корпуса *User Perception of Generative AI in Mobile Applications: Google Play Store Reviews Dataset*, Üstün Özen и Fatih Demir, Mendeley Data, версия 1, DOI `10.17632/dnkdxxdpzk.1`. Лицензия источника и выборок — CC BY 4.0. Браузерная mock-выборка, примеры API и приведённый выше CSV синтетические. [Источник данных](https://data.mendeley.com/datasets/dnkdxxdpzk/1) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Подготовка выборок](backend/experiments/data/README.md)
 
-## How It Works
+Команда использовала Codex (ChatGPT) для реализации, тестов и документации. Реальный анализ отзывов выполняет Gemini 3.1 Flash-Lite на backend. FakeLLM и браузерный mock используются для тестов и репетиций.
 
-1. The user uploads a dataset containing customer feedback.
-2. The system preprocesses and vectorizes the text.
-3. Semantically similar reviews are grouped into clusters.
-4. NLP models and LLMs identify and describe recurring issues.
-5. The system analyzes issue frequency, sentiment, and temporal trends.
-6. Results are presented through an interactive analytics dashboard.
+## Автоматизированные проверки
 
-## Machine Learning Approach
+Из каталога `backend/`:
 
-The project explores several machine learning and NLP techniques:
+```bash
+uv run --locked pytest -q -W error
+uv run --locked ruff check
+uv run --locked ruff format --check
+```
 
-- Text embeddings and semantic similarity
-- Unsupervised text clustering
-- Topic modeling
-- Aspect-based sentiment analysis
-- Anomaly detection
-- LLM-based summarization
-- Semantic search and retrieval
+Из каталога `frontend/` после `npm ci`:
 
-Different approaches will be evaluated against baseline methods
-to measure their effectiveness, accuracy, and computational cost.
+```bash
+npm run lint
+npm run format:check
+npm run typecheck
+npm run test
+npm run build
+```
 
-## MVP Scope
-
-The initial MVP will focus on three core capabilities:
-
-- Customer feedback import from CSV files.
-- Automatic discovery and summarization of recurring product issues.
-- Interactive visualization of identified problems and their distribution.
-
-Future versions may include automated data collection, integrations
-with external feedback sources, emerging issue notifications,
-and continuous feedback monitoring.
-
-## Business Model
-
-ReviewLens is designed as a B2B SaaS product with a subscription-based
-business model.
-
-Pricing may depend on the volume of processed feedback,
-the number of monitored products, and available analytical features.
-
-The primary business value is reducing manual analysis costs
-and enabling faster, evidence-based product decisions.
-
-## Project Goals
-
-- Validate the demand for automated customer feedback analytics.
-- Build a functional MVP using modern AI and ML technologies.
-- Evaluate different approaches to customer feedback analysis.
-- Transform unstructured feedback into actionable product insights.
-
-## Project Status
-
-Early-stage development.
-
-The project is being developed as part of the
-"Rapid MVP Development with AI" course at HSE University.
+Проверки используют тестовые ответы и выполняются без ключа Gemini. [Backend README](backend/README.md) · [Frontend README](frontend/README.md)

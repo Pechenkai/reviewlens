@@ -1,5 +1,7 @@
 import os
 from collections import OrderedDict
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,6 +11,9 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException
 
+from .analysis import AnalysisRunner, AnalysisStore
+from .analysis_adapter import configured_runner
+from .analysis_routes import router as analysis_router
 from .errors import (
     ApiException,
     handle_api_exception,
@@ -19,6 +24,8 @@ from .reviews import MAX_CSV_BYTES, ImportedDataset, parse_csv
 from .schemas import ApiError, DatasetUploadResponse, HealthResponse
 
 MAX_STORED_DATASETS = 16
+MAX_STORED_ANALYSES = 8
+DEMO_CSV = Path(__file__).resolve().parents[1] / "experiments" / "data" / "demo.csv"
 UPLOAD_ERRORS = {
     400: {
         "model": ApiError,
@@ -48,8 +55,38 @@ UPLOAD_BODY = {
 }
 
 
-def create_app() -> CORSMiddleware:
-    app = FastAPI(title="ReviewLens MVP API", version="1.0.0")
+def create_app(
+    *,
+    analysis_runner: AnalysisRunner | None = None,
+    analysis_timeout_seconds: float | None = None,
+    analysis_retention: int = MAX_STORED_ANALYSES,
+) -> CORSMiddleware:
+    timeout = (
+        float(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "300"))
+        if analysis_timeout_seconds is None
+        else analysis_timeout_seconds
+    )
+
+    def runner_factory() -> AnalysisRunner:
+        return (
+            analysis_runner
+            if analysis_runner is not None
+            else configured_runner(timeout)
+        )
+
+    analyses = AnalysisStore(
+        runner_factory, timeout_seconds=timeout, retention=analysis_retention
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            yield
+        finally:
+            await analyses.shutdown()
+
+    app = FastAPI(title="ReviewLens MVP API", version="1.0.0", lifespan=lifespan)
+    app.state.analyses = analyses
     app.state.datasets = OrderedDict[str, ImportedDataset]()
     app.add_exception_handler(ApiException, handle_api_exception)
     app.add_exception_handler(RequestValidationError, handle_request_validation)
@@ -88,13 +125,19 @@ def create_app() -> CORSMiddleware:
             ) from None
 
         dataset = await run_in_threadpool(parse_csv, filename, data)
-        response = dataset.preview()
-        # There is no await during mutation, so concurrent requests cannot interleave eviction.
-        datasets = request.app.state.datasets
-        datasets[response.dataset_id] = dataset
-        if len(datasets) > MAX_STORED_DATASETS:
-            datasets.popitem(last=False)
-        return response
+        return save_dataset(request, dataset)
+
+    @app.post(
+        "/api/reviews/demo",
+        operation_id="loadDemoReviews",
+        response_model=DatasetUploadResponse,
+        responses={500: UPLOAD_ERRORS[500]},
+    )
+    async def load_demo_reviews(request: Request) -> DatasetUploadResponse:
+        dataset = await run_in_threadpool(load_demo_dataset)
+        return save_dataset(request, dataset)
+
+    app.include_router(analysis_router)
 
     # Wrap FastAPI so even responses from ServerErrorMiddleware get CORS headers.
     return CORSMiddleware(
@@ -106,6 +149,20 @@ def create_app() -> CORSMiddleware:
         allow_headers=["Content-Type"],
         expose_headers=["Retry-After"],
     )
+
+
+def load_demo_dataset() -> ImportedDataset:
+    return parse_csv(DEMO_CSV.name, DEMO_CSV.read_bytes())
+
+
+def save_dataset(request: Request, dataset: ImportedDataset) -> DatasetUploadResponse:
+    response = dataset.preview()
+    datasets = request.app.state.datasets
+    # Mutation cannot interleave with another handler on the same event loop.
+    datasets[response.dataset_id] = dataset
+    if len(datasets) > MAX_STORED_DATASETS:
+        datasets.popitem(last=False)
+    return response
 
 
 app = create_app()
