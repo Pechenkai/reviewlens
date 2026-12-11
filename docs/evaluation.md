@@ -14,29 +14,158 @@
 
 Проверяющий читает оригинал и помечает каждую предсказанную жалобу. Жалоба должна описывать конкретный сбой, неудобство, ограничение или проблему производительности, а цитата должна подтверждать её смысл. Пропущенные жалобы добавляются с дословной цитатой и эталонной группой. После проверки размеченные записи и ручное соответствие ID используются для подсчёта Precision, Recall и F1 извлечения. Группировка оценивается по pairwise Precision, Recall и F1 на сопоставленных жалобах, с отдельным учётом ложных слияний, разделений и сохранения единичных групп. При сравнении сводок каждое отдельное неподтверждённое утверждение считается один раз в пределах группы. [Лист tuning](../backend/experiments/data/qa/tuning-review.md) · [Лист holdout](../backend/experiments/data/qa/holdout.md) · [Скрипт оценки](../backend/experiments/evaluate.py)
 
-## Как сохранить разметку и посчитать метрики
+## Ручная проверка
 
-1. Размечайте [tuning](../backend/experiments/data/qa/tuning-review.md) по оригиналам и результату первого прогона. Для [holdout](../backend/experiments/data/qa/holdout.md) сначала зафиксируйте жалобы, цитаты и группы человека по оригиналам. Предсказания можно открыть для сопоставления только после фиксации разметки.
-2. Сохраните копию [annotations.json](../backend/experiments/data/annotations.json). Оставьте `review_id` и `split` без изменений. Для выбранного разбиения замените `null` на список жалоб или на `[]` после проверки отзыва без жалоб. Каждая жалоба получает уникальный `id`, краткое `description`, точный фрагмент `evidence` на исходном языке и `group_id`. Используйте один `group_id` для одной и той же конкретной проблемы. Самостоятельная жалоба может образовывать отдельную группу.
-3. В `matches.json` сохраните объект вида `{"id-предсказания": "id-эталонной-жалобы"}`. Сопоставляйте по смыслу, только в пределах одного отзыва и один к одному. Включайте только жалобы с корректным смыслом и точным подтверждением в оригинале. Пропущенные и отклонённые жалобы останутся без соответствия и будут учтены в метриках.
-4. Для проверки сводок сохраняйте `unsupported.json` вида `{"id-проверенной-группы": 0}`. Укажите отдельное число для каждой предсказанной группы из этого прогона. Ноль означает, что группа проверена и неподтверждённых деталей нет. До проверки файл можно не передавать. В парном сценарии поместите такие же словари под ключами `a1` и `a2` в одном файле.
+Работайте в существующих [листе tuning](../backend/experiments/data/qa/tuning-review.md) и [листе holdout](../backend/experiments/data/qa/holdout.md). При проверке tuning можно видеть предсказания. Для holdout сначала сохраните независимую разметку по оригиналам и только затем открывайте предсказания для сопоставления.
 
-Из каталога `backend` создайте рабочую копию шаблона один раз. Подставьте путь к сохранённому JSON выбранного прогона и заполните файлы вручную, прежде чем запускать оценку.
+- Атомарная жалоба описывает одно конкретное неудобство, ограничение, ошибку или проблему производительности. Независимые проблемы разделяйте. Пожелание включайте только тогда, когда отзыв явно описывает существующую проблему. Предложенный способ исправления той же проблемы отдельной жалобы не образует.
+- Считайте предсказание верным, если оно передаёт реально выраженную проблему и содержит непустую точную цитату. Отклоняйте выдуманные, слишком широкие и повторные предсказания. Пропущенную жалобу добавляйте с точной цитатой. Для жалоб об одной конкретной проблеме назначьте общий эталонный ID группы.
+- При проверке сводок отмечайте отдельно каждую неподтверждённую причину, деталь или последствие. Повтор одного утверждения в названии и описании группы считайте один раз. Вносите ноль только после проверки сводки.
+
+Перенесите решения в локальную копию существующего [annotations.json](../backend/experiments/data/annotations.json). Сохраните `review_id` и `split`. Каждая ручная жалоба получает уникальный `id`, `description`, точный фрагмент `evidence` на исходном языке и `group_id`. Пустой список `[]` обозначает проверенный отзыв без жалоб. `null` обозначает незавершённую проверку.
+
+Для каждого прогона сохраните отдельный `matches.json` вида `{"id-предсказания": "id-эталонной-жалобы"}`. Сопоставляйте корректные жалобы один к одному внутри отзыва. Исключайте отклонённые ID из объекта. В отдельном `unsupported.json` укажите число неподтверждённых деталей для каждого предсказанного ID группы, включая проверенные нули. Для архитектурной пары вложите два таких объекта под ключи `a1` и `a2`.
+
+## Команды после разметки
+
+Все команды ниже запускаются из `backend` в одном сеансе Bash. Ключ Gemini берётся из локального `.env`. Перед любым новым сетевым прогоном подтвердите бесплатную квоту и достаточный остаток для выбранного объёма. Если предыдущий сохранённый результат уже покрывает те же данные и настройки, используйте его JSON. [Бесплатный профиль и ограничения](../backend/docs/llm.md)
+
+### Пути и проверка готовности
 
 ```bash
-mkdir -p experiments/.cache/manual
-cp -n experiments/data/annotations.json experiments/.cache/manual/annotations.json
+CACHE=experiments/.cache
+LABELS="$CACHE/manual"
+PROFILE="$CACHE/gemini.profile.json"
+MANIFEST=experiments/data/manifest.json
+EVALUATION=experiments/data/evaluation.csv
+DEMO=experiments/data/demo.csv
 
-uv run python -m experiments.evaluate \
-  --annotations experiments/.cache/manual/annotations.json \
-  --predictions experiments/.cache/tuning-run.json \
-  --matches experiments/.cache/manual/tuning-matches.json \
-  --reviews-csv experiments/data/evaluation.csv \
-  --unsupported experiments/.cache/manual/tuning-unsupported.json \
-  --split tuning
+mkdir -p "$LABELS"
+cp -n experiments/data/annotations.json "$LABELS/annotations.json"
 ```
 
-Команда выводит JSON с Precision, Recall и F1 извлечения, пропущенными и ложными жалобами, pairwise Precision, Recall и F1 группировки, ошибками слияния и разделения и сохранением единичных проблем. `evidence.exact_substring_rate` — доля непустых цитат, которые дословно встречаются в данном оригинале. `summaries.unsupported_detail_count` — число неподтверждённых деталей по ручным отметкам. `null` означает, что показатель не проверен или у доли нет знаменателя. Пропустите `--unsupported`, если сводки ещё не проверены. Для holdout передайте `--split evaluation` и результат отдельного holdout-прогона с его соответствиями и счётчиками. [Парное сравнение A1/A2](../backend/docs/baseline-stabilization.md#ручная-оценка-и-ab)
+Сохраните один профиль в `$PROFILE`. Ниже стандартные локальные пределы и минимальный уровень thinking. Для повторного использования исторического `v1` сравните сохранённые настройки модели, вход и хеши промптов с новым прогоном. Если прежний уровень был оставлен провайдеру, закрепите тот же режим в обоих прогонах.
+
+```json
+[
+  {
+    "name": "gemini",
+    "api_key_env": "LLM_API_KEY",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "model": "gemini-3.1-flash-lite",
+    "response_mode": "json_schema",
+    "reasoning_effort": "minimal",
+    "batch_size": 20,
+    "max_concurrency": 3,
+    "requests_per_minute": 8,
+    "max_requests": 24,
+    "max_output_tokens": 4096,
+    "timeout_seconds": 60,
+    "max_retries": 3
+  }
+]
+```
+
+```bash
+check_labels() {
+  uv run --locked --offline python - "$LABELS/annotations.json" "$MANIFEST" "$1" <<'PY_CHECK'
+import sys
+from pathlib import Path
+from experiments.evaluate import Annotations, load_json
+
+annotations, manifest, split = sys.argv[1:]
+expected = set(load_json(Path(manifest))["review_ids"][split])
+reviews = Annotations.model_validate(load_json(Path(annotations))).reviews
+selected = [row for row in reviews if row.split == split]
+if len(selected) != len(expected) or {row.review_id for row in selected} != expected:
+    raise SystemExit(f"Разметка {split} не совпадает с manifest.")
+if any(row.complaints is None for row in selected):
+    raise SystemExit(f"Ручная проверка {split} ещё не закончена.")
+PY_CHECK
+}
+
+run_ml() {
+  uv run --locked --env-file .env python -m experiments.compare_models \
+    --manifest "$MANIFEST" --profiles "$PROFILE" --cache-dir "$CACHE" \
+    "$@" --confirm-free-network
+}
+
+score_run() {
+  uv run --locked --offline python -m experiments.evaluate \
+    --annotations "$LABELS/annotations.json" --reviews-csv "$EVALUATION" \
+    --split "$1" --predictions "$2" --matches "$LABELS/$3-matches.json" \
+    --unsupported "$LABELS/$3-unsupported.json"
+}
+```
+
+### 1. Промпты v1 и v2 на tuning
+
+Используйте A1, один профиль и одни входные данные. Для `v1` используйте сопоставимый ранее сохранённый результат, если он имеется. Команды выводят путь сохранённого JSON. После прогонов создайте ручные файлы `v1-matches.json`, `v1-unsupported.json`, `v2-matches.json` и `v2-unsupported.json` в `$LABELS`.
+
+```bash
+check_labels tuning && run_ml --input "$EVALUATION" --split tuning --count 10 \
+  --variant a1 --prompt-version v1 --run-id tuning-prompts-v1
+check_labels tuning && run_ml --input "$EVALUATION" --split tuning --count 10 \
+  --variant a1 --prompt-version v2 --run-id tuning-prompts-v2
+
+V1="$CACHE/REPLACE_WITH_V1_FINGERPRINT.json"
+V2="$CACHE/REPLACE_WITH_V2_FINGERPRINT.json"
+score_run tuning "$V1" v1
+score_run tuning "$V2" v2
+```
+
+Сравните Precision, Recall, F1, долю дословных цитат, число ложных и пропущенных жалоб и неподтверждённые детали. `null` означает, что показатель не проверен или у доли отсутствует знаменатель. Каждый финальный замер сводок требует ручного счётчика по всем группам.
+
+### 2. A1 и A2 с общим извлечением
+
+Замените значения `PROMPT` и `FROZEN` на победителя сравнения промптов и выведенный командой путь JSON этого прогона. Оба варианта получают этот же файл. Для итоговой таблицы сохраните общий `frozen-matches.json` и ручной `pair-unsupported.json` с ключами `a1` и `a2`.
+
+```bash
+PROMPT=v2  # Замените на v1, если она победила.
+FROZEN="$V2"  # Укажите соответствующий JSON v1 или v2.
+for VARIANT in a1 a2; do
+  check_labels tuning && run_ml --input "$EVALUATION" --split tuning --count 10 \
+    --variant "$VARIANT" --prompt-version "$PROMPT" --frozen-extraction "$FROZEN" \
+    --run-id tuning-baselines-pair-1 || break
+done
+
+A1="$CACHE/REPLACE_WITH_PAIRED_A1_FINGERPRINT.json"
+A2="$CACHE/REPLACE_WITH_PAIRED_A2_FINGERPRINT.json"
+uv run --locked --offline python -m experiments.compare_baselines \
+  --a1 "$A1" --a2 "$A2" --annotations "$LABELS/annotations.json" \
+  --matches "$LABELS/frozen-matches.json" --unsupported "$LABELS/pair-unsupported.json"
+```
+
+Таблица включает pairwise Precision, Recall и F1, неподтверждённые детали, полное сохранённое время парного прогона, HTTP-время, ожидание RPM, backoff, число попыток и токены. Оценка полного времени с извлечением добавляет его сохранённую длительность к каждому варианту. Время чтения кеша в сравнение не входит. По существенному выигрышу в качестве выбирайте лучший вариант. При близком качестве предпочитайте более простой и быстрый.
+
+### 3. Независимый holdout и масштабирование
+
+Зафиксируйте `PROMPT`, `WINNER` и профиль после tuning. Выберите `a1` или `a2` и запустите полный сценарий на holdout после слепой ручной разметки. Подготовьте `holdout-matches.json` и `holdout-unsupported.json` только после запуска. Затем выполните замеры сначала на первых 100 отзывах демо, потом на всех 200. Если 200 не укладываются в лимит, зафиксируйте причину сбоя и возьмите для демонстрации больший из проверенных репрезентативных объёмов.
+
+```bash
+WINNER=a1  # Установите итоговый вариант по tuning.
+check_labels tuning && check_labels evaluation && \
+  run_ml --input "$EVALUATION" --split evaluation --count 30 \
+  --variant "$WINNER" --prompt-version "$PROMPT" --run-id holdout-locked-1
+
+HOLDOUT="$CACHE/REPLACE_WITH_HOLDOUT_FINGERPRINT.json"
+score_run evaluation "$HOLDOUT" holdout
+
+# Выполняйте после оценки holdout, проверяя квоту перед каждым запуском.
+check_labels evaluation && score_run evaluation "$HOLDOUT" holdout >/dev/null && \
+  run_ml --input "$DEMO" --split demo --count 100 \
+    --variant "$WINNER" --prompt-version "$PROMPT" --run-id demo-100
+
+# Подставьте путь успешного JSON на 100 отзывах и проверьте его перед запуском 200.
+DEMO100="$CACHE/REPLACE_WITH_DEMO_100_FINGERPRINT.json"
+check_labels evaluation && test -s "$DEMO100" && \
+  run_ml --input "$DEMO" --split demo --count 200 \
+    --variant "$WINNER" --prompt-version "$PROMPT" --run-id demo-200
+```
+
+Для каждого размера запишите из JSON число отзывов, жалоб и групп, батч из `configuration.pipeline.batch_size`, длительность этапов из `stage_seconds`, полное время из `summary.duration_seconds`, сумму `attempts[].pacing_seconds`, число попыток и повторов и `usage`. При A2 время группировки и сводок измеряется совместно. Сверьте каждое `extraction[].complaints[].evidence` с оригиналом по `review_id`. Статусы, HTTP-коды и технические причины попыток сохраняются в `attempts`. При сбое скрипт печатает путь к `.failed.json`. Отмечайте повторное использование кеша и сохраняйте время исходного прогона.
+
+Промпты после просмотра holdout не меняйте. Повтор на этих же отзывах не является новой независимой оценкой. Маленькая выборка одного приложения ограничивает применимость результатов.
 
 ## Первый прогон на 10 отзывах
 
