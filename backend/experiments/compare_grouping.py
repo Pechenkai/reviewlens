@@ -8,6 +8,8 @@ import hashlib
 import json
 import platform
 from collections import Counter, defaultdict
+from itertools import combinations
+from math import comb
 from pathlib import Path
 from time import perf_counter, process_time
 from typing import Literal
@@ -44,7 +46,7 @@ BATCH_SIZE = 8
 
 
 class BenchmarkProvenance(BaseModel):
-    source: Literal["synthetic"]
+    source: Literal["synthetic", "LLM-assisted synthetic"]
     status: Literal["human_reviewed"]
 
 
@@ -133,19 +135,23 @@ def load_encoder(model_dir: Path):
     return tokenizer, session
 
 
-def embed(complaints: list[Complaint], tokenizer, session):
+def embed(
+    complaints: list[Complaint], tokenizer, session, *, include_evidence: bool = False
+):
     import numpy as np
 
     vectors = []
     token_count = 0
     inputs = {item.name for item in session.get_inputs()}
+    # Keep identifiers as metadata; the encoder sees the two textual fields.
+    texts = [
+        "query: "
+        + complaint.description
+        + ("\n" + complaint.evidence if include_evidence else "")
+        for complaint in complaints
+    ]
     for offset in range(0, len(complaints), BATCH_SIZE):
-        batch = tokenizer.encode_batch(
-            [
-                "query: " + complaint.description
-                for complaint in complaints[offset : offset + BATCH_SIZE]
-            ]
-        )
+        batch = tokenizer.encode_batch(texts[offset : offset + BATCH_SIZE])
         mask = np.array([item.attention_mask for item in batch], dtype=np.int64)
         feed = {
             "input_ids": np.array([item.ids for item in batch], dtype=np.int64),
@@ -185,7 +191,8 @@ def measure_groups(
     split: Split,
     groups: list[list[str]],
 ) -> dict:
-    ids = {complaint.id for complaint in complaints_from(frozen)}
+    ordered_ids = [complaint.id for complaint in complaints_from(frozen)]
+    ids = set(ordered_ids)
     validate_partition(groups, ids)
     predictions = Predictions.model_validate(
         {
@@ -201,17 +208,48 @@ def measure_groups(
         "grouping"
     ]
     pairwise = grouping["pairwise_on_matched_complaints"]
+    gold_by_id = {
+        complaint.id: complaint.group_id
+        for review in annotations.reviews
+        if review.split == split
+        for complaint in review.complaints or []
+    }
+    gold_sizes = Counter(gold_by_id.values())
+    pred_by_id = {
+        complaint_id: index
+        for index, group in enumerate(groups)
+        for complaint_id in group
+    }
+    false_merges, false_splits = [], []
+    for left, right in combinations(ordered_ids, 2):
+        same_gold = gold_by_id[left] == gold_by_id[right]
+        same_pred = pred_by_id[left] == pred_by_id[right]
+        if same_pred and not same_gold:
+            false_merges.append([left, right])
+        elif same_gold and not same_pred:
+            false_splits.append([left, right])
     return {
         "complaint_count": len(ids),
+        "complaint_id_coverage": len(pred_by_id) / len(ids) if ids else None,
         "group_count": len(groups),
+        "predicted_groups": groups,
+        "possible_pairs": comb(len(ids), 2),
         "gold_positive_pairs": pairwise["true_positives"] + pairwise["false_negatives"],
         "predicted_positive_pairs": pairwise["true_positives"]
         + pairwise["false_positives"],
         "pairwise": pairwise,
         "wrong_merge_pairs": grouping["wrong_merge_pairs"],
         "wrong_split_pairs": grouping["wrong_split_pairs"],
+        "false_merge_pairs": false_merges,
+        "false_split_pairs": false_splits,
         "gold_singletons": grouping["gold_singletons"],
+        "gold_singleton_ids": [
+            complaint_id
+            for complaint_id in ordered_ids
+            if gold_sizes[gold_by_id[complaint_id]] == 1
+        ],
         "retained_gold_singletons": grouping["retained_gold_singletons"],
+        "retained_gold_singleton_ids": grouping["retained_gold_singleton_ids"],
         "singleton_recall": grouping["singleton_recall"],
     }
 
@@ -222,6 +260,8 @@ def compare_saved_llm(
     annotations: BenchmarkAnnotations,
     a1: SavedExperiment,
     a2: SavedExperiment,
+    *,
+    full_grouping_records: bool = False,
 ) -> dict:
     configurations = []
     results = {}
@@ -235,11 +275,16 @@ def compare_saved_llm(
             raise ValueError(
                 "A1 and A2 must use the exact same frozen evaluation complaints."
             )
+        if run.full_grouping_records != full_grouping_records:
+            raise ValueError(
+                "A1/A2 artifacts must match the requested full-records grouping mode."
+            )
         pipeline = dict(run.configuration["pipeline"])
         if pipeline.pop("variant", None) != variant:
             raise ValueError(f"Expected a saved {variant} run.")
         configurations.append((run.configuration["llm"], pipeline))
         stage = "grouping" if variant == "a1" else "grouping_summarization"
+        durations = run.stage_seconds or {}
         result = measure_groups(
             frozen,
             annotations,
@@ -248,11 +293,16 @@ def compare_saved_llm(
         )
         result.update(
             seconds_after_extraction=run.summary.duration_seconds,
-            stage_seconds=(run.stage_seconds or {}).get(stage),
+            stage_seconds=durations.get(stage),
             stage=stage,
+            grouping_seconds=durations.get("grouping"),
+            summarization_seconds=durations.get("summarization"),
+            grouping_summarization_seconds=durations.get("grouping_summarization"),
+            local_cpu_seconds=run.local_cpu_seconds,
             llm_requests=run.requests,
             llm_input_tokens=run.usage.input_tokens if run.usage.reported else None,
             llm_output_tokens=run.usage.output_tokens if run.usage.reported else None,
+            llm_reasoning_tokens=run.usage.reasoning_tokens,
         )
         results[variant] = result
     if configurations[0] != configurations[1]:
@@ -297,12 +347,19 @@ def benchmark(
     a2: SavedExperiment,
     evaluation_frozen_path: Path,
     model_dir: Path,
+    *,
+    tuning_path: Path | None = None,
+    tuning_annotations: BenchmarkAnnotations | None = None,
+    full_grouping_records: bool = False,
 ) -> dict:
     from scipy.cluster.hierarchy import linkage
 
-    tuning, evaluation = (
-        freeze(path, annotations, split) for split in ("tuning", "evaluation")
-    )
+    if (tuning_path is None) != (tuning_annotations is None):
+        raise ValueError("Provide both a separate tuning CSV and its annotations.")
+    if tuning_path is None:
+        tuning_path, tuning_annotations = path, annotations
+    tuning = freeze(tuning_path, tuning_annotations, "tuning")
+    evaluation = freeze(path, annotations, "evaluation")
     validate_splits(tuning, evaluation)
     frozen_extraction, digest, _, _ = load_frozen_extraction(
         evaluation_frozen_path, evaluation.original_reviews
@@ -315,22 +372,38 @@ def benchmark(
     tokenizer, session = load_encoder(model_dir)
     load_wall_seconds = perf_counter() - load_started
     tuning_complaints = complaints_from(tuning)
-    tuning_vectors, _ = embed(tuning_complaints, tokenizer, session)
+    tuning_vectors, _ = embed(
+        tuning_complaints, tokenizer, session, include_evidence=full_grouping_records
+    )
     tuning_tree = linkage(tuning_vectors, method="average", metric="cosine")
     tuning_ids = [item.id for item in tuning_complaints]
     tuning_scores = {
         threshold: measure_groups(
-            tuning, annotations, "tuning", partition(tuning_ids, tuning_tree, threshold)
+            tuning,
+            tuning_annotations,
+            "tuning",
+            partition(tuning_ids, tuning_tree, threshold),
         )
         for threshold in THRESHOLDS
     }
     threshold = choose_threshold(tuning_scores)
-    llm = compare_saved_llm(evaluation, digest, annotations, a1, a2)
-
+    llm = compare_saved_llm(
+        evaluation,
+        digest,
+        annotations,
+        a1,
+        a2,
+        full_grouping_records=full_grouping_records,
+    )
     started = perf_counter()
     cpu_started = process_time()
     evaluation_complaints = complaints_from(evaluation)
-    vectors, token_count = embed(evaluation_complaints, tokenizer, session)
+    vectors, token_count = embed(
+        evaluation_complaints,
+        tokenizer,
+        session,
+        include_evidence=full_grouping_records,
+    )
     tree = linkage(vectors, method="average", metric="cosine")
     groups = partition([item.id for item in evaluation_complaints], tree, threshold)
     seconds_after_extraction = perf_counter() - started
@@ -338,14 +411,20 @@ def benchmark(
     embedding_quality = measure_groups(evaluation, annotations, "evaluation", groups)
     embedding_quality.update(
         seconds_after_extraction=seconds_after_extraction,
+        grouping_seconds=seconds_after_extraction,
+        cold_seconds_after_extraction_estimate=load_wall_seconds
+        + seconds_after_extraction,
         cpu_seconds=cpu_seconds,
+        local_cpu_seconds=cpu_seconds,
         embedding_tokens=token_count,
         llm_requests=0,
         llm_input_tokens=0,
         llm_output_tokens=0,
+        llm_reasoning_tokens=0,
     )
     return {
         "source": "synthetic",
+        "full_grouping_records": full_grouping_records,
         "model": MODEL,
         "revision": REVISION,
         "frozen_evaluation_sha256": digest,
@@ -382,6 +461,13 @@ def main() -> None:
     freeze_parser.add_argument("--output", type=Path, required=True)
     for name in ("evaluation-frozen", "model-dir", "a1", "a2"):
         compare_parser.add_argument(f"--{name}", type=Path, required=True)
+    compare_parser.add_argument("--tuning-input", type=Path)
+    compare_parser.add_argument("--tuning-annotations", type=Path)
+    compare_parser.add_argument(
+        "--full-grouping-records",
+        action="store_true",
+        help="Require full-records LLM runs and encode both description and evidence.",
+    )
     args = parser.parse_args()
     try:
         labels = BenchmarkAnnotations.model_validate(load_json(args.annotations))
@@ -396,6 +482,15 @@ def main() -> None:
                 SavedExperiment.model_validate_json(args.a2.read_bytes()),
                 args.evaluation_frozen,
                 args.model_dir,
+                tuning_path=args.tuning_input,
+                tuning_annotations=(
+                    BenchmarkAnnotations.model_validate(
+                        load_json(args.tuning_annotations)
+                    )
+                    if args.tuning_annotations is not None
+                    else None
+                ),
+                full_grouping_records=args.full_grouping_records,
             )
             print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
     except ModuleNotFoundError as error:

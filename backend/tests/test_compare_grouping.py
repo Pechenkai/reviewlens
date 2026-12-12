@@ -1,18 +1,21 @@
 import csv
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
 from experiments.compare_grouping import (
     BenchmarkAnnotations,
+    BenchmarkProvenance,
     benchmark,
     compare_saved_llm,
+    embed,
     freeze,
     measure_groups,
     validate_splits,
 )
 from experiments.compare_models import load_frozen_extraction, write_atomically
-from reviewlens_ml.schemas import ComplaintGroup, IssueResult
+from reviewlens_ml.schemas import Complaint, ComplaintGroup, IssueResult
 
 
 @pytest.fixture
@@ -99,6 +102,19 @@ def test_freeze_is_exact_and_does_not_export_labels(inputs):
         freeze(source, annotations, "evaluation")
 
 
+def test_author_provenance_requires_human_review():
+    with pytest.raises(ValueError, match="human_reviewed"):
+        BenchmarkProvenance(
+            source="LLM-assisted synthetic", status="pending_human_review"
+        )
+    assert (
+        BenchmarkProvenance(
+            source="LLM-assisted synthetic", status="human_reviewed"
+        ).source
+        == "LLM-assisted synthetic"
+    )
+
+
 def test_tuning_requires_positive_pairs_and_no_reused_text(inputs):
     source, annotations = inputs
     frozen = freeze(source, annotations, "evaluation")
@@ -125,7 +141,15 @@ def test_measures_false_splits_and_retained_singletons(inputs):
     assert scored["pairwise"]["precision"] is None
     assert scored["pairwise"]["recall"] == scored["pairwise"]["f1"] == 0.0
     assert scored["gold_positive_pairs"] == scored["wrong_split_pairs"] == 1
+    assert scored["false_split_pairs"] == [["c-e1", "c-e2"]]
+    assert scored["false_merge_pairs"] == []
     assert scored["retained_gold_singletons"] == 1
+    assert (
+        scored["gold_singleton_ids"]
+        == scored["retained_gold_singleton_ids"]
+        == ["c-e3"]
+    )
+    assert scored["complaint_id_coverage"] == 1.0 and scored["possible_pairs"] == 3
     with pytest.raises(ValueError, match="точное разбиение"):
         measure_groups(frozen, annotations, "evaluation", [["c-e1"], ["c-e3"]])
 
@@ -143,6 +167,46 @@ def test_rejects_mismatched_frozen_evidence(inputs, tmp_path):
         compare_saved_llm(frozen, digest, annotations, a1, a2)
 
 
+def test_full_mode_rejects_artifacts_without_full_grouping_records(inputs, tmp_path):
+    source, annotations = inputs
+    frozen = freeze(source, annotations, "evaluation")
+    path = tmp_path / "frozen.json"
+    write_atomically(path, frozen)
+    _, digest, _, _ = load_frozen_extraction(path, frozen.original_reviews)
+    a1, a2 = saved_runs(frozen, digest)
+    with pytest.raises(ValueError, match="full-records"):
+        compare_saved_llm(
+            frozen, digest, annotations, a1, a2, full_grouping_records=True
+        )
+
+
+def test_embeddings_use_two_text_fields_and_no_identifiers():
+    np = pytest.importorskip("numpy")
+    records = [
+        Complaint(
+            id="opaque_cid",
+            review_id="opaque_rid",
+            description="Normalized",
+            evidence="Verbatim fragment",
+        )
+    ]
+
+    class Tokenizer:
+        def encode_batch(self, texts):
+            assert texts == ["query: Normalized\nVerbatim fragment"]
+            return [SimpleNamespace(ids=[1, 2], attention_mask=[1, 1])]
+
+    class Session:
+        def get_inputs(self):
+            return [SimpleNamespace(name="input_ids")]
+
+        def run(self, _outputs, _feed):
+            return (np.array([[[1.0, 0.0], [1.0, 0.0]]]),)
+
+    vectors, tokens = embed(records, Tokenizer(), Session(), include_evidence=True)
+    assert vectors.tolist() == [[1.0, 0.0]] and tokens == 2
+
+
 def test_tuned_threshold_is_used_even_if_evaluation_would_choose_another(
     inputs, tmp_path, monkeypatch
 ):
@@ -155,7 +219,8 @@ def test_tuned_threshold_is_used_even_if_evaluation_would_choose_another(
     _, digest, _, _ = load_frozen_extraction(path, frozen.original_reviews)
     a1, a2 = saved_runs(frozen, digest)
 
-    def fake_embed(complaints, _tokenizer, _session):
+    def fake_embed(complaints, _tokenizer, _session, *, include_evidence):
+        assert include_evidence
         tuning = complaints[0].id.startswith("c-t")
         cosine = 0.92 if tuning else 0.82
         return np.array(
@@ -168,9 +233,45 @@ def test_tuned_threshold_is_used_even_if_evaluation_would_choose_another(
     monkeypatch.setattr("experiments.compare_grouping.embed", fake_embed)
     for name in ("model.onnx", "tokenizer.json"):
         (tmp_path / name).write_bytes(b"fixture")
-    result = benchmark(source, annotations, a1, a2, path, tmp_path)
+    tuning_path = tmp_path / "tuning.csv"
+    with source.open(newline="", encoding="utf-8") as stream:
+        header, *rows = csv.reader(stream)
+    with tuning_path.open("w", newline="", encoding="utf-8") as stream:
+        csv.writer(stream).writerows([header, *rows[:3]])
+    with source.open("w", newline="", encoding="utf-8") as stream:
+        csv.writer(stream).writerows([header, *rows[3:]])
+    tuning_annotations = annotations.model_copy(
+        update={
+            "reviews": [row for row in annotations.reviews if row.split == "tuning"]
+        }
+    )
+    evaluation_annotations = annotations.model_copy(
+        update={
+            "reviews": [row for row in annotations.reviews if row.split == "evaluation"]
+        }
+    )
+    a1.full_grouping_records = a2.full_grouping_records = True
+    result = benchmark(
+        source,
+        evaluation_annotations,
+        a1,
+        a2,
+        path,
+        tmp_path,
+        tuning_path=tuning_path,
+        tuning_annotations=tuning_annotations,
+        full_grouping_records=True,
+    )
     assert result["selected_threshold"] == 0.10
     assert result["evaluation"]["embeddings"]["wrong_split_pairs"] == 1
     assert result["evaluation"]["embeddings"]["llm_requests"] == 0
     assert result["evaluation"]["a1"]["pairwise"]["f1"] == 1
     assert result["evaluation"]["a2"]["wrong_merge_pairs"] == 2
+    assert result["evaluation"]["a2"]["false_merge_pairs"] == [
+        ["c-e1", "c-e3"],
+        ["c-e2", "c-e3"],
+    ]
+    assert (
+        result["evaluation"]["embeddings"]["cold_seconds_after_extraction_estimate"]
+        >= (result["evaluation"]["embeddings"]["grouping_seconds"])
+    )

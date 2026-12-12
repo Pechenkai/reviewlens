@@ -64,9 +64,46 @@ LLM_MAX_INPUT_BYTES=24000 ANALYSIS_TIMEOUT_SECONDS=300 \
 
 Эксперимент использует `intfloat/multilingual-e5-small` с закреплённой ревизией `fd1525a9fd15316a2d503bf26ab031a61d056e98` и SHA-256 файлов. Для симметрической кластеризации используется `query: ` на всех входах, masked mean pooling и L2-нормализация. Кластеризация агломеративная, cosine distance, average linkage. Отдельная группа `grouping-experiment` фиксирует версии ONNX Runtime, tokenizer, NumPy и SciPy. [Модель](https://huggingface.co/intfloat/multilingual-e5-small/tree/fd1525a9fd15316a2d503bf26ab031a61d056e98/onnx) · [Префикс и pooling](https://huggingface.co/intfloat/multilingual-e5-small#faq) · [SciPy linkage](https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html)
 
-Локальный smoke официальной модели на трёх синтетических формулировках подтвердил нормализованные векторы размерности 384 и сохранение всех жалоб. SHA-проверка и загрузка заняли 1,894 с. Кодирование и кластеризация — 0,026 с, CPU — 0,028 с, 38 токенов энкодера и 0 LLM-запросов. Это проверка выполнения кода на CPU. Полноценные метрики ожидают опубликованный набор с повторяющимися жалобами и ручной проверкой групп. [Issue #2](https://github.com/Pechenkai/reviewlens/issues/2) · [Issue #5](https://github.com/Pechenkai/reviewlens/issues/5)
+Локальный smoke официальной модели на трёх синтетических формулировках подтвердил нормализованные векторы размерности 384 и сохранение всех жалоб. SHA-проверка и загрузка заняли 1,894 с. Кодирование и кластеризация — 0,026 с, CPU — 0,028 с, 38 токенов энкодера и 0 LLM-запросов. Это проверка выполнения кода на CPU. Сравнение качества ожидает подтверждённый эталон. [Issue #2](https://github.com/Pechenkai/reviewlens/issues/2) · [Issue #5](https://github.com/Pechenkai/reviewlens/issues/5)
 
-После публикации набора возьмите два непересекающихся раздела `tuning` и `evaluation`. В каждом нужны положительные пары. Используйте `id,text` CSV и формат `annotations.json` с точными evidence и `provenance: {"source":"synthetic","status":"human_reviewed"}`. Скрипт проверяет состав и фиксирует вход без меток групп для A1/A2. Храните CSV, разметку и выходы отдельно от реального holdout.
+#### Снимок для проверки эталона
+
+В [PR #23](https://github.com/Pechenkai/reviewlens/pull/23) опубликован синтетический тест условного маркетплейса. Для предварительного приёма зафиксирован коммит `7bb500b7dfbd5ae95bdccc9c65622638fb450267`. Авторский `verify.py` прошёл без флага `--write`. Подтверждены 30 отзывов, 35 жалоб, 10 групп, 4 отзыва без жалоб и 2 единичные группы. В эталоне 54 положительные пары из 595 возможных. Скрипт проверил дословность цитат, порядок, идентификаторы, хеш CSV и ожидаемые агрегаты. Числа пар проверены независимо по мощностям групп.
+
+| Файл исходного снимка | SHA-256 |
+| --- | --- |
+| `reviews.csv` | `f19949c1aa4d1a500e4046cc99f83bf2bd4abac68401ab5208f46d9cb10fd7f5` |
+| `annotations.json` | `8c1fc12458a31b7181a13e9ea32b60a5e455fa054853e802de5bb86e3418452a` |
+| `expected.json` | `5dfeb0d79cc68e1d7b9688020501fe5e6412205b66d3e63bc79e50f62cf53fd8` |
+| `invalid.csv` | `7980c003276e7fe26d0895ce855f3e91147cac1b043602d8ec79b91967d71191` |
+| `verify.py` | `b1c9a586097c57443f74c9a1c75fd6898cc905cc70dce7d0371d84c10cdfe417` |
+| `README.md` | `2aa994ef79b8a805d2e0919d97407cf88013164da7d5d7ff786ee00c6c0eb594` |
+
+Статус этого снимка — `LLM-assisted synthetic / pending_human_review`. Все 30 отзывов относятся к `evaluation`. Пять предложенных уточнений переданы автору. Перед запуском следует записать окончательный SHA коммита, снова проверить исходные файлы и получить явное подтверждение эталона. Статус человеческой проверки проставляется только в рабочей копии утверждённой разметки. Цитаты, порядок и принадлежность к группам фиксируются до просмотра предсказаний. [Согласование с автором](https://github.com/Pechenkai/reviewlens/pull/23#issuecomment-7656811639)
+
+В [Issue #5](https://github.com/Pechenkai/reviewlens/issues/5) остаются проверка семантических границ и измеренное сравнение LLM с embeddings. Автоматические тесты уже покрывают точное разбиение, пустой вход, единичные группы и связь жалоб с исходными отзывами. По синтетическому тесту результатов пока нет. Они будут опубликованы отдельно от реального holdout.
+
+#### Отдельный набор настройки E5
+
+Подготовлен [синтетический tuning-набор про календарь](../backend/experiments/data/grouping-tuning/annotations.json). В нём 16 отзывов, 17 жалоб, 7 групп, 2 единичные группы и 15 положительных пар из 136. CSV, описания и идентификаторы сверены на отсутствие пересечений с тестовым снимком. Разметка ожидает ручного подтверждения.
+
+| ID | Проблема | Жалобы |
+| --- | --- | ---: |
+| T01 | Дублирование сохранённого события после синхронизации | 3 |
+| T02 | Исчезновение сохранённого события после синхронизации | 3 |
+| T03 | Сдвиг времени закреплённой встречи при смене часового пояса | 3 |
+| T04 | Целодневное событие показано на другой дате | 3 |
+| T05 | Теряется несохранённый черновик | 3 |
+| T06 | PDF отсутствует после прикрепления к встрече | 1 |
+| T07 | В ICS-импорте меняется организатор | 1 |
+
+SHA-256 `reviews.csv` — `00b6d464c7b691a6d545fa97c5d927d264667084309c7d3d04b06b60d0cc3c70`. SHA-256 `annotations.json` — `59645ca964d9feb729cfa3808900cb77d712afadc906c5dc5c1040be0d317cab`. Сетка порогов зафиксирована от 0,10 до 0,40 с шагом 0,05. Выбирается максимальный pairwise F1 на tuning. При равном F1 используется меньший порог. Тестовые метки используются только для оценки выбранного порога.
+
+#### Протокол после подтверждения
+
+Все три подхода получают один и тот же упорядоченный список записей с ID жалобы, описанием, цитатой и ID исходного отзыва. A1 и A2 отправляют одинаковый JSON жалоб в стадию группировки. E5 кодирует описание и цитату. Идентификаторы E5 сохраняет для выравнивания строк и восстановления групп. Эталонные `group_id` и названия групп доступны только оценщику. Извлечение жалоб отключено. Для A1/A2 предусмотрены промпты v1 и закреплённый бесплатный профиль Gemini. Режим полного входа экспериментальный и не меняет production-настройки.
+
+После подтверждения сохраните рабочие копии обоих JSON с теми же отзывами и жалобами и статусом `human_reviewed`. Для подтверждённых снимков зафиксируйте SHA исходных файлов и рабочих копий. Сырые CSV остаются отдельными. Из `backend` выполните команды ниже, подставив пути к утверждённым файлам.
 
 ```bash
 uv sync --locked --group grouping-experiment --python 3.12
@@ -74,36 +111,32 @@ MODEL_DIR=experiments/.cache/e5-small
 REVISION=fd1525a9fd15316a2d503bf26ab031a61d056e98
 mkdir -p "$MODEL_DIR"
 for file in model.onnx tokenizer.json; do
-  curl -fL "https://huggingface.co/intfloat/multilingual-e5-small/resolve/$REVISION/onnx/$file" \
+  test -s "$MODEL_DIR/$file" || curl -fL \
+    "https://huggingface.co/intfloat/multilingual-e5-small/resolve/$REVISION/onnx/$file" \
     -o "$MODEL_DIR/$file" || break
 done
 
 uv run --locked --group grouping-experiment python -m experiments.compare_grouping freeze \
   --input "$BENCH_CSV" --annotations "$BENCH_LABELS" --split evaluation --output "$FROZEN"
 
-uv run --locked python - "$FROZEN" "$BENCH_MANIFEST" <<'PY_MANIFEST'
-import json
-import sys
-from pathlib import Path
-
-frozen = json.loads(Path(sys.argv[1]).read_text())
-ids = [r["id"] for r in frozen["original_reviews"]]
-Path(sys.argv[2]).write_text(json.dumps({"review_ids": {"evaluation": ids}}))
-PY_MANIFEST
-COUNT="$(uv run --locked python -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["original_reviews"]))' "$FROZEN")"
 for variant in a1 a2; do
-  uv run --locked --env-file .env python -m experiments.compare_models \
-    --input "$BENCH_CSV" --manifest "$BENCH_MANIFEST" --split evaluation --count "$COUNT" \
+  LLM_MAX_INPUT_BYTES=24000 ANALYSIS_TIMEOUT_SECONDS=300 \
+    uv run --locked --env-file .env python -m experiments.compare_models \
+    --input "$BENCH_CSV" --count 30 \
     --profiles "$GEMINI_PROFILE" --variant "$variant" --prompt-version v1 \
-    --frozen-extraction "$FROZEN" --run-id synthetic-grouping-eval-v1 --confirm-free-network || break
+    --frozen-extraction "$FROZEN" --full-grouping-records \
+    --run-id synthetic-pr23-grouping-v1 --confirm-free-network || break
 done
 
 uv run --locked --group grouping-experiment python -m experiments.compare_grouping compare \
   --input "$BENCH_CSV" --annotations "$BENCH_LABELS" --evaluation-frozen "$FROZEN" \
+  --tuning-input "$TUNING_CSV" --tuning-annotations "$TUNING_LABELS" --full-grouping-records \
   --model-dir "$MODEL_DIR" --a1 "$A1" --a2 "$A2"
 ```
 
-Задайте пути `BENCH_CSV`, `BENCH_LABELS`, `FROZEN`, `BENCH_MANIFEST` и `GEMINI_PROFILE` перед запуском. Используйте только закреплённый бесплатный профиль Gemini. Присвойте `A1` и `A2` пути, напечатанные парным прогоном. Пороги 0,10–0,40 с шагом 0,05 проверяются только на tuning. Итоговый тест оценивается один раз выбранным порогом. Отдельный отчёт включает пары, ошибки слияния и разделения, сохранённые единичные жалобы, длительность, запросы, токены и вычислительные затраты.
+Переменные `BENCH_CSV` и `BENCH_LABELS` указывают на итоговый тест, а `TUNING_CSV` и `TUNING_LABELS` — на отдельный набор настройки. `FROZEN` — путь для общего неизменяемого списка входных жалоб. `GEMINI_PROFILE` — JSON с одним ранее проверенным бесплатным маршрутом Gemini 3.1 Flash-Lite. Для `A1` и `A2` возьмите пути, напечатанные прогонами.
+
+Для A1 измеряются группировка, отдельные сводки и полное время с готовым извлечением. Для A2 группировка и сводки измеряются совместно. Для E5 измеряются кодирование и кластеризация, отдельно указывается загрузка модели. Сумма этих времён служит оценкой холодного запуска. Ошибочные пары разбираются по ID жалоб и исходным цитатам, включая вход/восстановление/сессию, вылеты/зависания/загрузку, отсутствие/задержку уведомлений и две единичные проблемы. Полноценные метрики синтетического теста появятся после ручного подтверждения. Результаты реального holdout приведены отдельно в [PR #21](https://github.com/Pechenkai/reviewlens/pull/21).
 
 ### Учёт пользовательских исправлений
 

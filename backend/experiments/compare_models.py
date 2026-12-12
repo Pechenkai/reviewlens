@@ -9,16 +9,20 @@ import os
 import tempfile
 from dataclasses import asdict, replace
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, process_time
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 import reviewlens_ml
 from reviewlens_ml import PipelineConfig, PipelineResult, ReviewInput, analyze
-from reviewlens_ml.combined_grouping import combined_prompt, group_and_summarize
+from reviewlens_ml.combined_grouping import (
+    CombinedGroupResponse,
+    combined_prompt,
+    group_and_summarize,
+)
 from reviewlens_ml.extraction import extract_complaints, extraction_prompt
-from reviewlens_ml.grouping import GROUP_PROMPT, group_complaints
+from reviewlens_ml.grouping import GROUP_PROMPT, GroupResponse, group_complaints
 from reviewlens_ml.llm.client import LLMClient, LLMCompletion, LLMError
 from reviewlens_ml.llm.free_routes import require_supported_free_route
 from reviewlens_ml.llm.openai_compatible import (
@@ -26,7 +30,7 @@ from reviewlens_ml.llm.openai_compatible import (
     OpenAICompatibleClient,
     OpenAICompatibleSettings,
 )
-from reviewlens_ml.llm.structured import REPAIR
+from reviewlens_ml.llm.structured import REPAIR, payload_json, request_size
 from reviewlens_ml.pipeline import AnalysisStage
 from reviewlens_ml.schemas import Complaint, ComplaintGroup, ExtractionResult
 from reviewlens_ml.summarization import summary_prompt
@@ -71,6 +75,8 @@ class SavedExperiment(PipelineResult):
     attempts: list[LLMAttempt] | None = None
     frozen_extraction_sha256: str | None = None
     frozen_extraction_seconds: float | None = None
+    full_grouping_records: bool = False
+    local_cpu_seconds: float | None = None
     run_id: str | None = None
 
 
@@ -83,8 +89,11 @@ class FailedExperiment(BaseModel):
 
 
 class MeasuredRun:
-    def __init__(self, client: OpenAICompatibleClient) -> None:
+    def __init__(
+        self, client: OpenAICompatibleClient, *, grouping_payload: str | None = None
+    ) -> None:
         self.client = client
+        self.grouping_payload = grouping_payload
         self.generation_calls = 0
         self.structured_retries = 0
         self.stage_started: dict[AnalysisStage, float] = {}
@@ -95,6 +104,11 @@ class MeasuredRun:
     ) -> LLMCompletion:
         self.generation_calls += 1
         self.structured_retries += instructions.endswith(REPAIR)
+        if self.grouping_payload is not None and schema in (
+            GroupResponse,
+            CombinedGroupResponse,
+        ):
+            payload = self.grouping_payload
         return await self.client.complete(
             instructions=instructions, payload=payload, schema=schema
         )
@@ -211,6 +225,7 @@ def fingerprint(
     extraction_sha256: str | None = None,
     extraction_prompt_sha256: str | None = None,
     frozen_extraction_seconds: float | None = None,
+    full_grouping_records: bool = False,
     run_id: str | None = None,
 ) -> str:
     metadata = {
@@ -222,6 +237,8 @@ def fingerprint(
         "frozen_extraction_seconds": frozen_extraction_seconds,
         "run_id": run_id,
     }
+    if full_grouping_records:
+        metadata["grouping_input"] = "full-records-v1"
     digest = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode())
     package = Path(reviewlens_ml.__file__).parent
     for source in sorted(package.rglob("*.py")):
@@ -242,6 +259,9 @@ def write_atomically(path: Path, result: BaseModel) -> None:
 
 
 async def compare(args: argparse.Namespace) -> None:
+    full_grouping_records = getattr(args, "full_grouping_records", False)
+    if full_grouping_records and args.frozen_extraction is None:
+        raise ValueError("--full-grouping-records требует --frozen-extraction.")
     selected = None
     if args.split:
         ids = json.loads(args.manifest.read_text())["review_ids"][args.split]
@@ -256,6 +276,23 @@ async def compare(args: argparse.Namespace) -> None:
         load_frozen_extraction(args.frozen_extraction, reviews)
         if args.frozen_extraction
         else (None, None, None, None)
+    )
+    grouping_payload = (
+        payload_json(
+            "complaints",
+            [
+                {
+                    "id": complaint.id,
+                    "review_id": complaint.review_id,
+                    "description": complaint.description,
+                    "evidence": complaint.evidence,
+                }
+                for review in frozen
+                for complaint in review.complaints
+            ],
+        )
+        if full_grouping_records and frozen is not None
+        else None
     )
 
     async def extract(items, client, config):
@@ -279,6 +316,21 @@ async def compare(args: argparse.Namespace) -> None:
                 prompt_version=args.prompt_version,
                 variant=variant,
             )
+            if grouping_payload is not None:
+                # The full-record benchmark deliberately makes one ordered grouping
+                # request. Reject oversize input before the standard A1 can batch it.
+                instructions, schema = (
+                    (combined_prompt(config.prompt_version), CombinedGroupResponse)
+                    if variant == "a2"
+                    else (GROUP_PROMPT, GroupResponse)
+                )
+                if (
+                    request_size(instructions, grouping_payload, schema)
+                    > config.max_input_bytes
+                ):
+                    raise ValueError(
+                        "Полный список жалоб превышает лимит одного запроса группировки."
+                    )
             version = fingerprint(
                 reviews,
                 settings,
@@ -286,12 +338,16 @@ async def compare(args: argparse.Namespace) -> None:
                 extraction_sha256=extraction_sha256,
                 extraction_prompt_sha256=extraction_prompt_sha256,
                 frozen_extraction_seconds=frozen_extraction_seconds,
+                full_grouping_records=full_grouping_records,
                 run_id=args.run_id,
             )
             path = args.cache_dir / f"{version}.json"
             if path.exists():
                 result = SavedExperiment.model_validate_json(path.read_bytes())
-                if result.fingerprint != version:
+                if (
+                    result.fingerprint != version
+                    or result.full_grouping_records != full_grouping_records
+                ):
                     raise ValueError(
                         "Отпечаток записи кеша не совпадает с экспериментом."
                     )
@@ -302,7 +358,8 @@ async def compare(args: argparse.Namespace) -> None:
                     f"Для {profile.name} нужны --confirm-free-network и {profile.api_key_env}."
                 )
             client = OpenAICompatibleClient(settings, http)
-            run = MeasuredRun(client)
+            run = MeasuredRun(client, grouping_payload=grouping_payload)
+            cpu_started = process_time() if full_grouping_records else None
             try:
                 result = await analyze(
                     reviews,
@@ -327,6 +384,9 @@ async def compare(args: argparse.Namespace) -> None:
                 )
                 print(f"{profile.name}: диагностика сбоя сохранена в {failed_path}")
                 raise
+            local_cpu_seconds = (
+                process_time() - cpu_started if cpu_started is not None else None
+            )
             stage_seconds = run.durations(variant=variant)
             transport_retries = client.requests_used - run.generation_calls
             hashes = prompt_hashes(config)
@@ -351,6 +411,8 @@ async def compare(args: argparse.Namespace) -> None:
                 attempts=list(client.attempts),
                 frozen_extraction_sha256=extraction_sha256,
                 frozen_extraction_seconds=frozen_extraction_seconds,
+                full_grouping_records=full_grouping_records,
+                local_cpu_seconds=local_cpu_seconds,
                 run_id=args.run_id,
             )
             write_atomically(path, saved)
@@ -373,6 +435,11 @@ def main() -> None:
     parser.add_argument("--variant", choices=("a1", "a2"), default="a1")
     parser.add_argument("--prompt-version", choices=("v1", "v2"), default="v1")
     parser.add_argument("--frozen-extraction", type=Path)
+    parser.add_argument(
+        "--full-grouping-records",
+        action="store_true",
+        help="Send identical four-field frozen complaint records to A1 and A2.",
+    )
     parser.add_argument("--run-id", help="Явный идентификатор независимого прогона.")
     parser.add_argument(
         "--count", type=int, default=10, choices=range(1, 201), metavar="1..200"
