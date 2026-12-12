@@ -1,20 +1,29 @@
 import csv
+import json
 from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
 
 from experiments.compare_grouping import (
+    MODEL,
+    REVISION,
+    THRESHOLD_SELECTION,
+    THRESHOLDS,
     BenchmarkAnnotations,
     BenchmarkProvenance,
     benchmark,
     compare_saved_llm,
     embed,
+    file_sha256,
     freeze,
     measure_groups,
+    read_threshold_lock,
+    tune,
     validate_splits,
 )
 from experiments.compare_models import load_frozen_extraction, write_atomically
+from experiments.evaluate import scores
 from reviewlens_ml.schemas import Complaint, ComplaintGroup, IssueResult
 
 
@@ -207,6 +216,45 @@ def test_embeddings_use_two_text_fields_and_no_identifiers():
     assert vectors.tolist() == [[1.0, 0.0]] and tokens == 2
 
 
+@pytest.mark.parametrize(
+    ("field", "replacement", "message"),
+    [
+        ("csv_sha256", "incorrect", "csv_sha256"),
+        ("annotations_sha256", "incorrect", "annotations_sha256"),
+        ("model_revision", "different", "model_revision"),
+        ("full_grouping_records", False, "input mode"),
+        ("tuning_thresholds", {}, "threshold grid"),
+        ("selected_threshold", 0.15, "selection rule"),
+    ],
+)
+def test_threshold_lock_rejects_mismatches(tmp_path, field, replacement, message):
+    csv_path = tmp_path / "reviews.csv"
+    csv_path.write_text("id,text\nfixture,My review\n")
+    annotations_path = tmp_path / "annotations.json"
+    annotations_path.write_text("{}")
+    data = {
+        "split": "tuning",
+        "csv_sha256": file_sha256(csv_path),
+        "annotations_sha256": file_sha256(annotations_path),
+        "model": MODEL,
+        "model_revision": REVISION,
+        "full_grouping_records": True,
+        "threshold_selection": THRESHOLD_SELECTION,
+        "selected_threshold": 0.10,
+        # All thresholds tie, so only 0.10 can be selected.
+        "tuning_thresholds": {
+            str(t): {"pairwise": scores(1, 0, 0)} for t in THRESHOLDS
+        },
+    }
+    lock = tmp_path / "threshold-lock.json"
+    lock.write_text(json.dumps({**data, field: replacement}))
+
+    with pytest.raises(ValueError, match=message):
+        read_threshold_lock(
+            lock, csv_path, annotations_path, full_grouping_records=True
+        )
+
+
 def test_tuned_threshold_is_used_even_if_evaluation_would_choose_another(
     inputs, tmp_path, monkeypatch
 ):
@@ -219,9 +267,12 @@ def test_tuned_threshold_is_used_even_if_evaluation_would_choose_another(
     _, digest, _, _ = load_frozen_extraction(path, frozen.original_reviews)
     a1, a2 = saved_runs(frozen, digest)
 
+    encoded_splits = []
+
     def fake_embed(complaints, _tokenizer, _session, *, include_evidence):
         assert include_evidence
         tuning = complaints[0].id.startswith("c-t")
+        encoded_splits.append("tuning" if tuning else "evaluation")
         cosine = 0.92 if tuning else 0.82
         return np.array(
             [[1.0, 0.0, 0.0], [cosine, (1 - cosine**2) ** 0.5, 0.0], [0.0, 0.0, 1.0]]
@@ -275,3 +326,38 @@ def test_tuned_threshold_is_used_even_if_evaluation_would_choose_another(
         result["evaluation"]["embeddings"]["cold_seconds_after_extraction_estimate"]
         >= (result["evaluation"]["embeddings"]["grouping_seconds"])
     )
+    assert encoded_splits == ["tuning", "evaluation"]
+
+    tuning_labels_path = tmp_path / "tuning-labels.json"
+    tuning_labels_path.write_text(tuning_annotations.model_dump_json())
+    lock = tmp_path / "threshold-lock.json"
+    lock.write_text(
+        json.dumps(
+            tune(
+                tuning_path,
+                tuning_labels_path,
+                tuning_annotations,
+                tmp_path,
+                full_grouping_records=True,
+            )
+        )
+    )
+    assert encoded_splits == ["tuning", "evaluation", "tuning"]
+    encoded_splits.clear()
+    locked = benchmark(
+        source,
+        evaluation_annotations,
+        a1,
+        a2,
+        path,
+        tmp_path,
+        tuning_path=tuning_path,
+        tuning_annotations=tuning_annotations,
+        tuning_annotations_path=tuning_labels_path,
+        threshold_lock=lock,
+        full_grouping_records=True,
+    )
+    assert encoded_splits == ["evaluation"]
+    assert locked["selected_threshold"] == result["selected_threshold"]
+    assert locked["tuning_thresholds"] == result["tuning_thresholds"]
+    assert locked["threshold_lock_sha256"] == file_sha256(lock)

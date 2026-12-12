@@ -128,6 +128,7 @@ SHA-256 `reviews.csv` — `00b6d464c7b691a6d545fa97c5d927d264667084309c7d3d04b06
 ```bash
 uv sync --locked --group grouping-experiment --python 3.12
 MODEL_DIR=experiments/.cache/e5-small
+THRESHOLD_LOCK=experiments/data/grouping-tuning/e5-threshold-lock.json
 REVISION=fd1525a9fd15316a2d503bf26ab031a61d056e98
 mkdir -p "$MODEL_DIR"
 for file in model.onnx tokenizer.json; do
@@ -151,12 +152,21 @@ done
 uv run --locked --group grouping-experiment python -m experiments.compare_grouping compare \
   --input "$BENCH_CSV" --annotations "$BENCH_LABELS" --evaluation-frozen "$FROZEN" \
   --tuning-input "$TUNING_CSV" --tuning-annotations "$TUNING_LABELS" --full-grouping-records \
+  --threshold-lock "$THRESHOLD_LOCK" \
   --model-dir "$MODEL_DIR" --a1 "$A1" --a2 "$A2"
 ```
 
 Переменные `BENCH_CSV` и `BENCH_LABELS` указывают на итоговый тест, а `TUNING_CSV` и `TUNING_LABELS` — на отдельный набор настройки. `FROZEN` — путь для общего неизменяемого списка входных жалоб. `GEMINI_PROFILE` — JSON с одним ранее проверенным бесплатным маршрутом Gemini 3.1 Flash-Lite. Для `A1` и `A2` возьмите пути, напечатанные прогонами.
 
-Для A1 измеряются группировка, отдельные сводки и полное время с готовым извлечением. Для A2 группировка и сводки измеряются совместно. Для E5 измеряются кодирование и кластеризация, отдельно указывается загрузка модели. Сумма этих времён служит оценкой холодного запуска. Ошибочные пары разбираются по ID жалоб и исходным цитатам, включая вход/восстановление/сессию, вылеты/зависания/загрузку, отсутствие/задержку уведомлений и две единичные проблемы. Полноценные метрики синтетического теста появятся после ручного подтверждения. Результаты реального holdout приведены отдельно в [PR #21](https://github.com/Pechenkai/reviewlens/pull/21).
+Флаг `--threshold-lock` требует точного совпадения tuning-файлов с зафиксированными SHA и кодирует только тестовые жалобы. Для независимого воспроизведения настройки выведите новую запись в отдельный файл.
+
+```bash
+uv run --locked --group grouping-experiment python -m experiments.compare_grouping tune \
+  --input "$TUNING_CSV" --annotations "$TUNING_LABELS" --model-dir "$MODEL_DIR" \
+  --full-grouping-records > experiments/.cache/e5-tuning-replay.json
+```
+
+Для A1 измеряются группировка, отдельные сводки и полное время с готовым извлечением. Для A2 группировка и сводки измеряются совместно. Для E5 измеряются кодирование и кластеризация, отдельно указывается загрузка модели. Сумма этих времён служит оценкой холодного запуска. Ошибочные пары разбираются по ID жалоб и исходным цитатам, включая вход/восстановление/сессию, вылеты/зависания/загрузку, отсутствие/задержку уведомлений и две единичные проблемы. Полноценные метрики синтетического теста появятся после подтверждения окончательного SHA автором и контрольной сверки. Результаты реального holdout приведены отдельно в [PR #21](https://github.com/Pechenkai/reviewlens/pull/21).
 
 ### Учёт пользовательских исправлений
 

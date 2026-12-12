@@ -32,6 +32,7 @@ from .evaluate import (
     load_json,
     pairs,
     score,
+    scores,
     unique_by_id,
 )
 
@@ -43,6 +44,7 @@ MODEL_FILES = {
 }
 THRESHOLDS = (0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40)
 BATCH_SIZE = 8
+THRESHOLD_SELECTION = "highest tuning pairwise F1; ties use the smaller threshold"
 
 
 class BenchmarkProvenance(BaseModel):
@@ -340,6 +342,123 @@ def choose_threshold(tuning_scores: dict[float, dict]) -> float:
     )
 
 
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def score_thresholds(
+    tuning: SavedExperiment,
+    annotations: BenchmarkAnnotations,
+    tokenizer,
+    session,
+    *,
+    full_grouping_records: bool,
+) -> tuple[dict[float, dict], int]:
+    from scipy.cluster.hierarchy import linkage
+
+    complaints = complaints_from(tuning)
+    vectors, token_count = embed(
+        complaints, tokenizer, session, include_evidence=full_grouping_records
+    )
+    tree = linkage(vectors, method="average", metric="cosine")
+    ids = [item.id for item in complaints]
+    return {
+        threshold: measure_groups(
+            tuning, annotations, "tuning", partition(ids, tree, threshold)
+        )
+        for threshold in THRESHOLDS
+    }, token_count
+
+
+def read_threshold_lock(
+    path: Path,
+    tuning_csv: Path,
+    tuning_labels: Path,
+    *,
+    full_grouping_records: bool,
+) -> tuple[float, dict[float, dict]]:
+    lock = load_json(path)
+    metadata = {
+        "split": "tuning",
+        "csv_sha256": file_sha256(tuning_csv),
+        "annotations_sha256": file_sha256(tuning_labels),
+        "model": MODEL,
+        "model_revision": REVISION,
+        "threshold_selection": THRESHOLD_SELECTION,
+    }
+    if not isinstance(lock, dict):
+        raise TypeError("The threshold lock must be a JSON object.")
+    for key, value in metadata.items():
+        if lock.get(key) != value:
+            raise ValueError(f"Threshold lock has a mismatched {key}.")
+    if lock.get("full_grouping_records") is not full_grouping_records:
+        raise ValueError("Threshold lock does not match the grouping input mode.")
+    entries = lock.get("tuning_thresholds")
+    if not isinstance(entries, dict) or set(entries) != {str(t) for t in THRESHOLDS}:
+        raise ValueError("Threshold lock does not match the tuning threshold grid.")
+    tuning_scores = {threshold: entries[str(threshold)] for threshold in THRESHOLDS}
+    for entry in tuning_scores.values():
+        metrics = entry.get("pairwise") if isinstance(entry, dict) else None
+        if not isinstance(metrics, dict):
+            raise TypeError("Threshold lock is missing pairwise tuning metrics.")
+        tp, fp, fn = (
+            metrics.get(key)
+            for key in ("true_positives", "false_positives", "false_negatives")
+        )
+        if (
+            any(type(value) is not int or value < 0 for value in (tp, fp, fn))
+            or tp + fn == 0
+            or metrics != scores(tp, fp, fn)
+        ):
+            raise ValueError("Threshold lock has inconsistent pairwise tuning metrics.")
+    threshold = choose_threshold(tuning_scores)
+    if lock.get("selected_threshold") != threshold:
+        raise ValueError("Threshold lock does not follow the tuning selection rule.")
+    return threshold, tuning_scores
+
+
+def tune(
+    path: Path,
+    labels_path: Path,
+    annotations: BenchmarkAnnotations,
+    model_dir: Path,
+    *,
+    full_grouping_records: bool,
+) -> dict:
+    tuning = freeze(path, annotations, "tuning")
+    load_started = perf_counter()
+    tokenizer, session = load_encoder(model_dir)
+    load_wall_seconds = perf_counter() - load_started
+    started = perf_counter()
+    cpu_started = process_time()
+    tuning_scores, token_count = score_thresholds(
+        tuning,
+        annotations,
+        tokenizer,
+        session,
+        full_grouping_records=full_grouping_records,
+    )
+    return {
+        "source": "human-reviewed LLM-assisted synthetic annotation"
+        if annotations.provenance.source == "LLM-assisted synthetic"
+        else "human-reviewed synthetic annotation",
+        "split": "tuning",
+        "csv_sha256": file_sha256(path),
+        "annotations_sha256": file_sha256(labels_path),
+        "model": MODEL,
+        "model_revision": REVISION,
+        "full_grouping_records": full_grouping_records,
+        "threshold_selection": THRESHOLD_SELECTION,
+        "selected_threshold": choose_threshold(tuning_scores),
+        "model_load_seconds": load_wall_seconds,
+        "tuning_wall_seconds": perf_counter() - started,
+        "tuning_cpu_seconds": process_time() - cpu_started,
+        "embedding_tokens": token_count,
+        "tuning_thresholds": tuning_scores,
+    }
+
+
 def benchmark(
     path: Path,
     annotations: BenchmarkAnnotations,
@@ -350,6 +469,8 @@ def benchmark(
     *,
     tuning_path: Path | None = None,
     tuning_annotations: BenchmarkAnnotations | None = None,
+    tuning_annotations_path: Path | None = None,
+    threshold_lock: Path | None = None,
     full_grouping_records: bool = False,
 ) -> dict:
     from scipy.cluster.hierarchy import linkage
@@ -359,6 +480,21 @@ def benchmark(
     if tuning_path is None:
         tuning_path, tuning_annotations = path, annotations
     tuning = freeze(tuning_path, tuning_annotations, "tuning")
+    locked_tuning = None
+    if threshold_lock is not None:
+        if tuning_annotations_path is None or (
+            BenchmarkAnnotations.model_validate(load_json(tuning_annotations_path))
+            != tuning_annotations
+        ):
+            raise ValueError(
+                "Threshold lock requires the exact tuning annotation file."
+            )
+        locked_tuning = read_threshold_lock(
+            threshold_lock,
+            tuning_path,
+            tuning_annotations_path,
+            full_grouping_records=full_grouping_records,
+        )
     evaluation = freeze(path, annotations, "evaluation")
     validate_splits(tuning, evaluation)
     frozen_extraction, digest, _, _ = load_frozen_extraction(
@@ -371,22 +507,17 @@ def benchmark(
     load_started = perf_counter()
     tokenizer, session = load_encoder(model_dir)
     load_wall_seconds = perf_counter() - load_started
-    tuning_complaints = complaints_from(tuning)
-    tuning_vectors, _ = embed(
-        tuning_complaints, tokenizer, session, include_evidence=full_grouping_records
-    )
-    tuning_tree = linkage(tuning_vectors, method="average", metric="cosine")
-    tuning_ids = [item.id for item in tuning_complaints]
-    tuning_scores = {
-        threshold: measure_groups(
+    if locked_tuning is None:
+        tuning_scores, _ = score_thresholds(
             tuning,
             tuning_annotations,
-            "tuning",
-            partition(tuning_ids, tuning_tree, threshold),
+            tokenizer,
+            session,
+            full_grouping_records=full_grouping_records,
         )
-        for threshold in THRESHOLDS
-    }
-    threshold = choose_threshold(tuning_scores)
+        threshold = choose_threshold(tuning_scores)
+    else:
+        threshold, tuning_scores = locked_tuning
     llm = compare_saved_llm(
         evaluation,
         digest,
@@ -436,6 +567,9 @@ def benchmark(
             (model_dir / name).stat().st_size for name in MODEL_FILES
         ),
         "selected_threshold": threshold,
+        "threshold_lock_sha256": file_sha256(threshold_lock)
+        if threshold_lock
+        else None,
         "tuning_thresholds": tuning_scores,
         "evaluation": {**llm, "embeddings": embedding_quality},
     }
@@ -450,7 +584,10 @@ def main() -> None:
     compare_parser = commands.add_parser(
         "compare", help="Tune locally, then compare on the disjoint split."
     )
-    for command in (freeze_parser, compare_parser):
+    tune_parser = commands.add_parser(
+        "tune", help="Export threshold-lock JSON from reviewed tuning data only."
+    )
+    for command in (freeze_parser, compare_parser, tune_parser):
         command.add_argument(
             "--input", type=Path, required=True, help="Reviewed synthetic CSV."
         )
@@ -463,6 +600,13 @@ def main() -> None:
         compare_parser.add_argument(f"--{name}", type=Path, required=True)
     compare_parser.add_argument("--tuning-input", type=Path)
     compare_parser.add_argument("--tuning-annotations", type=Path)
+    compare_parser.add_argument("--threshold-lock", type=Path)
+    tune_parser.add_argument("--model-dir", type=Path, required=True)
+    tune_parser.add_argument(
+        "--full-grouping-records",
+        action="store_true",
+        help="Encode description and evidence.",
+    )
     compare_parser.add_argument(
         "--full-grouping-records",
         action="store_true",
@@ -474,6 +618,15 @@ def main() -> None:
         if args.command == "freeze":
             frozen = freeze(args.input, labels, args.split)
             write_atomically(args.output, frozen)
+        elif args.command == "tune":
+            report = tune(
+                args.input,
+                args.annotations,
+                labels,
+                args.model_dir,
+                full_grouping_records=args.full_grouping_records,
+            )
+            print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
         else:
             report = benchmark(
                 args.input,
@@ -490,12 +643,14 @@ def main() -> None:
                     if args.tuning_annotations is not None
                     else None
                 ),
+                tuning_annotations_path=args.tuning_annotations or args.annotations,
+                threshold_lock=args.threshold_lock,
                 full_grouping_records=args.full_grouping_records,
             )
             print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
     except ModuleNotFoundError as error:
         parser.exit(2, f"{error}. Install the grouping-experiment dependency group.\n")
-    except (ValueError, KeyError, OSError) as error:
+    except (ValueError, TypeError, KeyError, OSError) as error:
         parser.exit(2, f"{error}\n")
 
 
