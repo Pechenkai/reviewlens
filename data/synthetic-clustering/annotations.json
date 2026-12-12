@@ -1,0 +1,394 @@
+{
+  "provenance": {
+    "source": "LLM-assisted synthetic",
+    "status": "pending_human_review"
+  },
+  "reviews": [
+    {
+      "review_id": "clu-01",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-01:1",
+          "description": "Не удаётся войти после обновления",
+          "evidence": "не могу войти в аккаунт",
+          "group_id": "G01"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-02",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-02:1",
+          "description": "Приложение аварийно закрывается при оплате",
+          "evidence": "приложение вылетает",
+          "group_id": "G04"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-03",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-03:1",
+          "description": "Медленно открывается каталог",
+          "evidence": "Каталог открывается почти минуту",
+          "group_id": "G06"
+        },
+        {
+          "id": "gold-clu-03:2",
+          "description": "Уведомление о готовности запаздывает",
+          "evidence": "уведомление о готовности пришло на час позже",
+          "group_id": "G08"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-04",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-04:1",
+          "description": "Пуш о доставке отсутствует",
+          "evidence": "Пуш о доставке вообще не появился",
+          "group_id": "G07"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-05",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "clu-06",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-06:1",
+          "description": "Вход возвращает к форме авторизации",
+          "evidence": "После входа снова открывается экран пароля",
+          "group_id": "G01"
+        },
+        {
+          "id": "gold-clu-06:2",
+          "description": "Пуш о заказе приходит с задержкой",
+          "evidence": "Пуш о заказе пришёл позже самого заказа",
+          "group_id": "G08"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-07",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-07:1",
+          "description": "Экран избранного аварийно закрывается",
+          "evidence": "Избранное дважды вылетало на рабочий стол",
+          "group_id": "G04"
+        },
+        {
+          "id": "gold-clu-07:2",
+          "description": "Экран остаётся открытым, но перестаёт реагировать",
+          "evidence": "оно зависло, кнопки не нажимались",
+          "group_id": "G05"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-08",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-08:1",
+          "description": "Карточка товара долго загружается",
+          "evidence": "Карточку товара жду по 40 секунд",
+          "group_id": "G06"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-09",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-09:1",
+          "description": "Восстановление пароля блокирует неполученное письмо",
+          "evidence": "письмо для восстановления не приходит",
+          "group_id": "G02"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-10",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-10:1",
+          "description": "Авторизация отклоняется при правильном пароле",
+          "evidence": "после ввода приложение пишет, что вход недоступен",
+          "group_id": "G01"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-11",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-11:1",
+          "description": "История заказов открывается с задержкой",
+          "evidence": "История заказов долго загружается",
+          "group_id": "G06"
+        },
+        {
+          "id": "gold-clu-11:2",
+          "description": "Экран заказа замер и не реагирует",
+          "evidence": "экран застыл и перестал реагировать",
+          "group_id": "G05"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-12",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-12:1",
+          "description": "Текущая сессия самопроизвольно завершается",
+          "evidence": "приложение само разлогинило меня",
+          "group_id": "G03"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-13",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-13:1",
+          "description": "После попытки входа профиль недоступен",
+          "evidence": "Даже с верным паролем вход не завершается",
+          "group_id": "G01"
+        },
+        {
+          "id": "gold-clu-13:2",
+          "description": "Только что полученная ссылка восстановления недействительна",
+          "evidence": "Ссылка сброса пароля тоже сразу оказалась просроченной",
+          "group_id": "G02"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-14",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-14:1",
+          "description": "Уведомление об отмене запоздало",
+          "evidence": "Пуш про отмену заказа пришёл только вечером",
+          "group_id": "G08"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-15",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-15:1",
+          "description": "Экспорт чека создаёт пустой файл",
+          "evidence": "при экспорте чека сохраняется пустой файл",
+          "group_id": "G09"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-16",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-16:1",
+          "description": "Фильтр поиска вызывает аварийное завершение",
+          "evidence": "нажимаю фильтр и вылетаю на рабочий стол",
+          "group_id": "G04"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-17",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-17:1",
+          "description": "Каталог долго показывает экран загрузки",
+          "evidence": "долго висит на \"Загрузка\", потом всё появляется",
+          "group_id": "G06"
+        },
+        {
+          "id": "gold-clu-17:2",
+          "description": "Уведомление об отправке не появляется",
+          "evidence": "Уведомление об отправке так и не пришло",
+          "group_id": "G07"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-18",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "clu-19",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-19:1",
+          "description": "Сессия обрывается при просмотре корзины",
+          "evidence": "Меня выбросило из аккаунта при просмотре корзины",
+          "group_id": "G03"
+        },
+        {
+          "id": "gold-clu-19:2",
+          "description": "После выхода нельзя войти с действующим паролем",
+          "evidence": "верный пароль больше не принимался",
+          "group_id": "G01"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-20",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-20:1",
+          "description": "При включённых разрешениях нет пушей о статусе",
+          "evidence": "пуши о смене статуса совсем не приходят",
+          "group_id": "G07"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-21",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-21:1",
+          "description": "Подтверждение заказа аварийно завершает приложение",
+          "evidence": "Приложение резко закрылось при подтверждении заказа",
+          "group_id": "G04"
+        },
+        {
+          "id": "gold-clu-21:2",
+          "description": "После перезапуска корзина зависает",
+          "evidence": "корзина зависла, ни одна кнопка не работала",
+          "group_id": "G05"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-22",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-22:1",
+          "description": "Вход с нового телефона завершается ошибкой",
+          "evidence": "вход всегда заканчивается сообщением «Попробуйте ещё раз»",
+          "group_id": "G01"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-23",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "clu-24",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-24:1",
+          "description": "Восстановление не сохраняет новый пароль",
+          "evidence": "Форма сброса пароля не принимает новый пароль",
+          "group_id": "G02"
+        },
+        {
+          "id": "gold-clu-24:2",
+          "description": "Пуш о выдаче приходит через несколько часов",
+          "evidence": "Пуш о выдаче заказа появился через полдня",
+          "group_id": "G08"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-25",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-25:1",
+          "description": "Пользователь теряет сессию при кратком сворачивании",
+          "evidence": "Сессия пропадает сама, стоит свернуть приложение на минуту",
+          "group_id": "G03"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-26",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-26:1",
+          "description": "Пуш о готовности заказа отсутствует",
+          "evidence": "обещанного уведомления о готовности я вообще не получила",
+          "group_id": "G07"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-27",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-27:1",
+          "description": "Ссылка восстановления пароля ведёт на ошибку",
+          "evidence": "Страница восстановления пароля по присланной ссылке выдаёт ошибку 404",
+          "group_id": "G02"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-28",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-28:1",
+          "description": "При открытии истории завершается действующая сессия",
+          "evidence": "После переключения на историю заказов я внезапно оказалась без авторизации",
+          "group_id": "G03"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-29",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-clu-29:1",
+          "description": "Одно подтверждение оплаты вызывает двойное списание",
+          "evidence": "После одного нажатия «Оплатить» в истории появились два одинаковых списания",
+          "group_id": "G10"
+        }
+      ]
+    },
+    {
+      "review_id": "clu-30",
+      "split": "evaluation",
+      "complaints": []
+    }
+  ]
+}

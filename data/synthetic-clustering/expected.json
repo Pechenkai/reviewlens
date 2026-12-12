@@ -1,0 +1,199 @@
+{
+  "csv_sha256": "f19949c1aa4d1a500e4046cc99f83bf2bd4abac68401ab5208f46d9cb10fd7f5",
+  "total_reviews": 30,
+  "total_complaints": 35,
+  "reviews_with_issues": 26,
+  "total_groups": 10,
+  "issues": [
+    {
+      "group_id": "G01",
+      "title": "Ошибка входа в аккаунт",
+      "complaint_ids": [
+        "gold-clu-01:1",
+        "gold-clu-06:1",
+        "gold-clu-10:1",
+        "gold-clu-13:1",
+        "gold-clu-19:2",
+        "gold-clu-22:1"
+      ],
+      "review_ids": [
+        "clu-01",
+        "clu-06",
+        "clu-10",
+        "clu-13",
+        "clu-19",
+        "clu-22"
+      ],
+      "review_count": 6,
+      "review_share": 0.2,
+      "average_rating": 1.6,
+      "priority": "high"
+    },
+    {
+      "group_id": "G02",
+      "title": "Ошибка восстановления пароля",
+      "complaint_ids": [
+        "gold-clu-09:1",
+        "gold-clu-13:2",
+        "gold-clu-24:1",
+        "gold-clu-27:1"
+      ],
+      "review_ids": [
+        "clu-09",
+        "clu-13",
+        "clu-24",
+        "clu-27"
+      ],
+      "review_count": 4,
+      "review_share": 0.13333333333333333,
+      "average_rating": 1.6666666666666667,
+      "priority": "medium"
+    },
+    {
+      "group_id": "G03",
+      "title": "Самопроизвольное завершение сессии",
+      "complaint_ids": [
+        "gold-clu-12:1",
+        "gold-clu-19:1",
+        "gold-clu-25:1",
+        "gold-clu-28:1"
+      ],
+      "review_ids": [
+        "clu-12",
+        "clu-19",
+        "clu-25",
+        "clu-28"
+      ],
+      "review_count": 4,
+      "review_share": 0.13333333333333333,
+      "average_rating": 2.5,
+      "priority": "medium"
+    },
+    {
+      "group_id": "G04",
+      "title": "Аварийное закрытие приложения",
+      "complaint_ids": [
+        "gold-clu-02:1",
+        "gold-clu-07:1",
+        "gold-clu-16:1",
+        "gold-clu-21:1"
+      ],
+      "review_ids": [
+        "clu-02",
+        "clu-07",
+        "clu-16",
+        "clu-21"
+      ],
+      "review_count": 4,
+      "review_share": 0.13333333333333333,
+      "average_rating": 1.75,
+      "priority": "medium"
+    },
+    {
+      "group_id": "G06",
+      "title": "Медленная загрузка",
+      "complaint_ids": [
+        "gold-clu-03:1",
+        "gold-clu-08:1",
+        "gold-clu-11:1",
+        "gold-clu-17:1"
+      ],
+      "review_ids": [
+        "clu-03",
+        "clu-08",
+        "clu-11",
+        "clu-17"
+      ],
+      "review_count": 4,
+      "review_share": 0.13333333333333333,
+      "average_rating": 2,
+      "priority": "medium"
+    },
+    {
+      "group_id": "G07",
+      "title": "Уведомления не приходят",
+      "complaint_ids": [
+        "gold-clu-04:1",
+        "gold-clu-17:2",
+        "gold-clu-20:1",
+        "gold-clu-26:1"
+      ],
+      "review_ids": [
+        "clu-04",
+        "clu-17",
+        "clu-20",
+        "clu-26"
+      ],
+      "review_count": 4,
+      "review_share": 0.13333333333333333,
+      "average_rating": 2.6666666666666665,
+      "priority": "medium"
+    },
+    {
+      "group_id": "G08",
+      "title": "Уведомления приходят с задержкой",
+      "complaint_ids": [
+        "gold-clu-03:2",
+        "gold-clu-06:2",
+        "gold-clu-14:1",
+        "gold-clu-24:2"
+      ],
+      "review_ids": [
+        "clu-03",
+        "clu-06",
+        "clu-14",
+        "clu-24"
+      ],
+      "review_count": 4,
+      "review_share": 0.13333333333333333,
+      "average_rating": 1.75,
+      "priority": "medium"
+    },
+    {
+      "group_id": "G05",
+      "title": "Зависание приложения при открытом экране",
+      "complaint_ids": [
+        "gold-clu-07:2",
+        "gold-clu-11:2",
+        "gold-clu-21:2"
+      ],
+      "review_ids": [
+        "clu-07",
+        "clu-11",
+        "clu-21"
+      ],
+      "review_count": 3,
+      "review_share": 0.1,
+      "average_rating": 1.6666666666666667,
+      "priority": "medium"
+    },
+    {
+      "group_id": "G09",
+      "title": "Экспорт создаёт пустой чек",
+      "complaint_ids": [
+        "gold-clu-15:1"
+      ],
+      "review_ids": [
+        "clu-15"
+      ],
+      "review_count": 1,
+      "review_share": 0.03333333333333333,
+      "average_rating": 3,
+      "priority": "low"
+    },
+    {
+      "group_id": "G10",
+      "title": "Двойное списание за один заказ",
+      "complaint_ids": [
+        "gold-clu-29:1"
+      ],
+      "review_ids": [
+        "clu-29"
+      ],
+      "review_count": 1,
+      "review_share": 0.03333333333333333,
+      "average_rating": 1,
+      "priority": "low"
+    }
+  ]
+}
