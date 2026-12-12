@@ -1,6 +1,6 @@
 # Эксперимент с пользовательским исправлением групп
 
-Проверяем, можно ли с согласия пользователя сохранить пример объединения двух групп и передать его при группировке новых жалоб того же приложения. Это отдельный CLI-эксперимент. Он использует исправление внутри контекста запроса (in-context adaptation). Веса модели и production-пайплайн не меняются.
+Отдельный CLI-эксперимент технически подтвердил сохранение с согласия, чтение исправления в новом процессе, повторное использование для того же приложения и удаление. Модель получает подтверждённый пример в контексте запроса (in-context adaptation). Веса модели и production-пайплайн остаются прежними. Собственной накопленной базы исправлений у ReviewLens пока нет.
 
 ## Что сохраняется
 
@@ -25,24 +25,46 @@
 
 В запросе `reviewed_examples` передаются только название целевой группы и примеры после фильтрации по приложению и согласию. Системный промпт трактует их как данные для поиска семантических соответствий. Слова «пароль» или «авторизация» сами по себе не считаются основанием для объединения. Ответ валидируется как точное разбиение текущих ID. Цитаты остаются в исходных объектах жалоб.
 
-## Воспроизведение
+## Показ преподавателю за 60–90 секунд
 
-Из каталога `backend` выполните офлайн-вариант. Он использует заранее заданные ответы, чтобы показать механизм на контролируемом сценарии.
+Заранее выполните `uv sync --locked` в каталоге `backend`. Демонстрация использует контролируемую симуляцию с заранее заданными ответами и работает без ключа LLM.
 
-```bash
-STORE=experiments/.cache/feedback-demo
-uv run --locked python -m experiments.feedback_learning demo --store "$STORE" --consent
-uv run --locked python -m experiments.feedback_learning demo --store "$STORE"
-```
-
-Второй вызов демонстрирует отказ в сохранении. Присвойте `CORRECTION_ID` идентификатор из результата первого запуска. Следующая команда прочитает сохранённое исправление в новом процессе, а последняя удалит его.
+1. Покажите попытку без согласия. `correction_saved` равен `false`, в хранилище нет JSON-записи.
+2. Дайте согласие через `--consent`. Покажите созданный JSON с двумя исходными группами и целевой группой «Возврат к форме после входа».
+3. В новом процессе прочитайте исправление по ID. В симуляции две группы жалоб на вход объединяются. Группа смены пароля остаётся отдельной. Затем удалите запись по ID.
 
 ```bash
-uv run --locked python -m experiments.feedback_learning demo \
-  --store "$STORE" --reuse-correction "$CORRECTION_ID"
-uv run --locked python -m experiments.feedback_learning delete \
-  --store "$STORE" --app-id demo-app --correction-id "$CORRECTION_ID"
+DEMO_DIR="$(mktemp -d)"
+STORE="$DEMO_DIR/store"
+
+feedback() {
+  uv run --locked --offline python -m experiments.feedback_learning "$@"
+}
+
+feedback demo --store "$STORE" > "$DEMO_DIR/refused.json"
+test ! -e "$STORE" && echo 'Без согласия хранилище не создано.'
+
+feedback demo --store "$STORE" --consent > "$DEMO_DIR/saved.json"
+CORRECTION_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["correction"]["correction_id"])' "$DEMO_DIR/saved.json")"
+cat "$STORE/$CORRECTION_ID.json"
+
+feedback demo --store "$STORE" --reuse-correction "$CORRECTION_ID" > "$DEMO_DIR/reused.json"
+python3 - "$DEMO_DIR/reused.json" <<'PY_GROUPS'
+import json
+import sys
+from pathlib import Path
+
+result = json.loads(Path(sys.argv[1]).read_text())
+print("Режим:", result["mode"], "| Источник:", result["correction_origin"])
+for stage in ("before", "after"):
+    arm = result[stage]
+    print(stage, "группы", arm["groups"], "F1 симуляции", round(arm["f1"], 3))
+PY_GROUPS
+feedback delete --store "$STORE" --app-id demo-app --correction-id "$CORRECTION_ID"
+test ! -e "$STORE/$CORRECTION_ID.json" && echo 'Подтверждённое исправление удалено.'
 ```
+
+Закончите показ фактическим результатом ниже. На втором наборе Gemini дала F1 1,000 с исправлением и без него. Вывод PoC ограничен технической работоспособностью механизма.
 
 Для реального прогона используйте ключ проекта Gemini с подтверждённым бесплатным тарифом и отключённым биллингом. Задайте его локально в `.env`.
 
