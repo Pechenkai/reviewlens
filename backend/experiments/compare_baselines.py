@@ -104,6 +104,14 @@ def compare(
                 for metric in ("precision", "recall", "f1")
             }
         )
+        for field in (
+            "matched_complaint_count",
+            "gold_positive_pairs",
+            "predicted_positive_pairs",
+            "wrong_merge_pairs",
+            "wrong_split_pairs",
+        ):
+            perf[field] = quality["grouping"][field]
         perf["exact_evidence_rate"] = quality["evidence"]["exact_substring_rate"]
         perf["unsupported"] = quality["summaries"]["unsupported_detail_count"]
         records.append(perf)
@@ -132,6 +140,11 @@ def compare(
         ("grouping_precision", "Grouping pairwise precision"),
         ("grouping_recall", "Grouping pairwise recall"),
         ("grouping_f1", "Grouping pairwise F1"),
+        ("matched_complaint_count", "Сопоставленные жалобы"),
+        ("gold_positive_pairs", "Эталонные положительные пары"),
+        ("predicted_positive_pairs", "Предсказанные положительные пары"),
+        ("wrong_merge_pairs", "Ошибочно объединённые пары"),
+        ("wrong_split_pairs", "Ошибочно разделённые пары"),
         ("exact_evidence_rate", "Доля точных цитат"),
         ("unsupported", "Неподтверждённые детали"),
     ):
@@ -145,6 +158,10 @@ def compare(
             format_value((run.stage_seconds or {}).get(stage)) for run in (a1, a2)
         ]
         rows.append(f"| Стадия `{stage}`, с | {values[0]} | {values[1]} |")
+    rows.append(
+        "\nПары считаются среди сопоставленных жалоб. "
+        "Прочерк в метрике означает отсутствие знаменателя."
+    )
     return "\n".join(rows)
 
 

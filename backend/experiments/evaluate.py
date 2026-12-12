@@ -45,8 +45,18 @@ class AnnotatedReview(BaseModel):
     complaints: list[GoldComplaint] | None
 
 
+class AnnotationProvenance(BaseModel):
+    source: Literal["LLM-assisted"]
+    status: Literal["pending_human_review", "human_reviewed"]
+
+
 class Annotations(BaseModel):
     reviews: list[AnnotatedReview]
+    provenance: AnnotationProvenance | None = None
+
+    def require_reviewed(self) -> None:
+        if self.provenance and self.provenance.status == "pending_human_review":
+            raise ValueError("LLM-assisted annotations are pending human review.")
 
 
 class PredictedReview(BaseModel):
@@ -98,6 +108,7 @@ def score(
     texts: dict[str, str] | None = None,
     unsupported: dict[str, int] | None = None,
 ) -> dict:
+    annotations.require_reviewed()
     annotated_reviews = unique_by_id(
         annotations.reviews, "review_id", "annotated review"
     )
@@ -225,8 +236,10 @@ def score(
         predicted_groups[pred_id] for pred_id in selected_matches
     )
     true_pairs = pairs(intersections)
-    wrong_merges = pairs(matched_predicted_groups) - true_pairs
-    wrong_splits = pairs(matched_gold_groups) - true_pairs
+    predicted_pairs = pairs(matched_predicted_groups)
+    gold_pairs = pairs(matched_gold_groups)
+    wrong_merges = predicted_pairs - true_pairs
+    wrong_splits = gold_pairs - true_pairs
 
     # Use all complaints in the split here: an unmatched attachment breaks a singleton.
     gold_group_sizes = Counter(gold[key][1].group_id for key in selected_gold)
@@ -256,6 +269,9 @@ def score(
             "pairwise_on_matched_complaints": scores(
                 true_pairs, wrong_merges, wrong_splits
             ),
+            "matched_complaint_count": len(selected_matches),
+            "gold_positive_pairs": gold_pairs,
+            "predicted_positive_pairs": predicted_pairs,
             "wrong_merge_pairs": wrong_merges,
             "wrong_split_pairs": wrong_splits,
             "gold_singletons": len(gold_singletons),
