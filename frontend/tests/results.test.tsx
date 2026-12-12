@@ -310,27 +310,139 @@ it('combines case-insensitive search, priority and sorting, then resets the cont
   ).toBe(true)
 })
 
-it('keeps chart ranking based on total affected reviews and opens the same drawer', async () => {
+it('uses the same issues, counts and order in both views, including more than five groups', async () => {
   const user = userEvent.setup()
-  const changed = { ...result.issues[2], review_count: 7 }
-  getIssueDetails.mockResolvedValueOnce({
-    ...authDetails,
-    title: changed.title,
-    id: changed.id,
-  })
-  show({ ...result, issues: [changed, result.issues[0], result.issues[1]] })
+  const extraIssues = Array.from({ length: 5 }, (_, index) => ({
+    ...result.issues[2],
+    id: 'extra-' + index,
+    title: 'Проблема ' + index,
+  }))
+  const issues = [...extraIssues, ...result.issues]
+  getIssueDetails.mockResolvedValue(authDetails)
+  show({ ...result, issues })
 
-  const chart = within(
-    await screen.findByRole('region', { name: 'Распространённость проблем' }),
+  const chartName = 'Распространённость проблем'
+  const chart = within(await screen.findByRole('region', { name: chartName }))
+  function expectSameOrder() {
+    const tableRows = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+    expect(
+      chart.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(
+      tableRows.map((row) => within(row).getByRole('rowheader').textContent),
+    )
+    expect(
+      [
+        ...chart
+          .getByRole('list')
+          .parentElement!.querySelectorAll('.issue-chart__counts li'),
+      ].map((item) => item.textContent),
+    ).toEqual(
+      tableRows.map((row) => within(row).getAllByRole('cell')[0].textContent),
+    )
+  }
+  expect(chart.getAllByRole('button')).toHaveLength(8)
+  expectSameOrder()
+  const sort = screen.getByRole('combobox', { name: 'Сортировка' })
+  for (const order of ['count', 'share', 'rating']) {
+    await user.selectOptions(sort, order)
+    expectSameOrder()
+  }
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Приоритет' }),
+    'high',
   )
-  expect(chart.getAllByRole('button')[0].textContent).toBe(changed.title)
+  expectSameOrder()
+  const chartButton = chart.getByRole('button', { name: /Ошибки при входе/ })
+  await user.click(chartButton)
+  await within(screen.getByRole('dialog')).findAllByRole('blockquote')
+  await user.click(screen.getByRole('button', { name: 'Закрыть карточку' }))
   await user.click(
-    chart.getByRole('button', { name: /Не создаётся файл экспорта/ }),
+    screen.getByRole('button', { name: 'Открыть проблему «Ошибки при входе»' }),
   )
   await within(screen.getByRole('dialog')).findAllByRole('blockquote')
-  expect(getIssueDetails).toHaveBeenCalledWith(
+  expect(getIssueDetails).toHaveBeenCalledTimes(2)
+  expect(getIssueDetails).toHaveBeenLastCalledWith(
     result.analysis_id,
-    changed.id,
+    authDetails.id,
     expect.any(AbortSignal),
   )
+  await user.click(screen.getByRole('button', { name: 'Закрыть карточку' }))
+  await user.type(screen.getByRole('searchbox'), 'нет совпадений')
+  expect(screen.queryByRole('region', { name: chartName })).toBeNull()
+  expect(screen.queryByRole('table')).toBeNull()
+})
+
+it.each(['ANALYSIS_NOT_FOUND', 'ISSUE_NOT_FOUND'])(
+  'revalidates cached originals when reopened and hides them after %s',
+  async (code) => {
+    const user = userEvent.setup()
+    let reject!: (error: Error) => void
+    getIssueDetails.mockResolvedValueOnce(authDetails).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail
+        }),
+    )
+    const { onReset } = show()
+    const open = screen.getByRole('button', {
+      name: 'Открыть проблему «Ошибки при входе»',
+    })
+    await user.click(open)
+    await within(screen.getByRole('dialog')).findAllByRole('blockquote')
+    await user.click(screen.getByRole('button', { name: 'Закрыть карточку' }))
+
+    await user.click(open)
+    expect(getIssueDetails).toHaveBeenCalledTimes(2)
+    const drawer = within(screen.getByRole('dialog'))
+    expect(drawer.getByText('Загружаем оригиналы отзывов…')).toBeTruthy()
+    expect(drawer.queryByRole('blockquote')).toBeNull()
+
+    reject(new ApiRequestError(code, 'Запись больше недоступна.', 404))
+    expect(await drawer.findByRole('alert')).toBeTruthy()
+    expect(drawer.queryByRole('blockquote')).toBeNull()
+    if (code === 'ANALYSIS_NOT_FOUND') {
+      await user.click(
+        drawer.getByRole('button', { name: 'Загрузить данные заново' }),
+      )
+      expect(onReset).toHaveBeenCalledOnce()
+    } else {
+      await user.click(
+        drawer.getByRole('button', { name: 'Вернуться к проблемам' }),
+      )
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+  },
+)
+
+it('preserves long multiline text with overlapping and separate evidence', async () => {
+  const text =
+    'Пояснение к отзыву. '.repeat(80) +
+    '\nВход не работает, экран входа зависает.\nПуш пришёл поздно.'
+  getIssueDetails.mockResolvedValueOnce({
+    ...authDetails,
+    reviews: [
+      {
+        ...authDetails.reviews[0],
+        text,
+        evidence: [
+          'Вход не работает, экран входа',
+          'экран входа зависает.',
+          'Пуш пришёл поздно.',
+        ],
+      },
+    ],
+  })
+  show()
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Открыть проблему «Ошибки при входе»' }),
+  )
+  const quote = await within(screen.getByRole('dialog')).findByRole(
+    'blockquote',
+  )
+  expect(quote.textContent).toBe(text)
+  expect(
+    [...quote.querySelectorAll('mark')].map((span) => span.textContent),
+  ).toEqual(['Вход не работает, экран входа зависает.', 'Пуш пришёл поздно.'])
 })

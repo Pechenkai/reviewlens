@@ -425,3 +425,26 @@ it('recovers from a rejected analysis start and keeps the accepted dataset', asy
     [{ dataset_id: dataset.dataset_id }],
   ])
 })
+
+it('revalidates a completed report on return and stops after the server loses it', async () => {
+  vi.useFakeTimers()
+  transport.getAnalysis
+    .mockResolvedValueOnce(completed)
+    .mockRejectedValueOnce(
+      new ApiRequestError('ANALYSIS_NOT_FOUND', 'Анализ не найден.', 404),
+    )
+  await startFromDemo()
+  expect(screen.getByRole('heading', { name: 'Анализ завершён' })).toBeTruthy()
+  await tick(8_000)
+  expect(transport.getAnalysis).toHaveBeenCalledTimes(1)
+
+  fireEvent.click(button('Предпросмотр'))
+  fireEvent.click(button('К анализу'))
+  await tick()
+  expect(screen.getByRole('heading', { name: 'Анализ не найден' })).toBeTruthy()
+  expect(
+    screen.queryByRole('rowheader', { name: 'Ошибки при входе' }),
+  ).toBeNull()
+  await tick(8_000)
+  expect(transport.getAnalysis).toHaveBeenCalledTimes(2)
+})

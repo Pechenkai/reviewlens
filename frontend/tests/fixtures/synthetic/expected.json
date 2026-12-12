@@ -1,0 +1,58 @@
+{
+  "summary": {
+    "total_reviews": 24,
+    "negative_reviews": 13,
+    "reviews_with_issues": 17,
+    "average_rating": 2.55,
+    "total_issues": 5
+  },
+  "issues": [
+    {
+      "title": "Сбой авторизации",
+      "review_ids": [
+        "syn-01",
+        "syn-06",
+        "syn-10",
+        "syn-13",
+        "syn-19",
+        "syn-22"
+      ],
+      "review_count": 6,
+      "review_share": 0.25,
+      "average_rating": 1.6,
+      "priority": "high"
+    },
+    {
+      "title": "Вылеты приложения",
+      "review_ids": ["syn-02", "syn-07", "syn-11", "syn-16", "syn-21"],
+      "review_count": 5,
+      "review_share": 0.20833333333333334,
+      "average_rating": 1.6,
+      "priority": "high"
+    },
+    {
+      "title": "Медленная загрузка",
+      "review_ids": ["syn-03", "syn-08", "syn-11", "syn-17"],
+      "review_count": 4,
+      "review_share": 0.16666666666666666,
+      "average_rating": 2,
+      "priority": "high"
+    },
+    {
+      "title": "Задержка уведомлений",
+      "review_ids": ["syn-04", "syn-06", "syn-14"],
+      "review_count": 3,
+      "review_share": 0.125,
+      "average_rating": 1.6666666666666667,
+      "priority": "medium"
+    },
+    {
+      "title": "Пустой чек при экспорте",
+      "review_ids": ["syn-15"],
+      "review_count": 1,
+      "review_share": 0.041666666666666664,
+      "average_rating": 3,
+      "priority": "low"
+    }
+  ]
+}
