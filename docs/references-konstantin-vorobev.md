@@ -1,6 +1,6 @@
 # ReviewLens — обзор литературы и аналогов
 
-**Panteleev Vasiliy**
+**Konstantin Vorobev**
 
 Источники проверены 12 декабря 2026 г.
 
