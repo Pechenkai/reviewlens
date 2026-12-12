@@ -12,6 +12,118 @@
 
 Оригиналы взяты из корпуса Google Play для Perplexity AI, таблица Mendeley Data версии 1, лицензия CC BY 4.0. Списки ID, источник, SHA-256 исходника и правила отбора закреплены в manifest. Tuning и holdout не пересекаются. [Описание данных](../backend/experiments/data/README.md) · [Manifest](../backend/experiments/data/manifest.json)
 
+## Дополнительные эксперименты
+
+Основная конфигурация Gemini 3.1 Flash-Lite, `v1/A1`, описана с фактическими результатами в [PR #21](https://github.com/Pechenkai/reviewlens/pull/21). Дополнительные эксперименты используют отдельные CLI и не участвуют в обработке запросов приложения.
+
+### Дополнительная LLM
+
+Для одного сравнения выбран `openai/gpt-oss-20b` с `json_schema` через Groq. Модель поддерживает строгую схему, а Groq указывает для неё лимиты Free Plan. Провайдер использует тот же endpoint для разных тарифов. Для запуска нужен `GROQ_API_KEY` организации с подтверждённым Free Plan. Ключей Groq и OpenRouter в рабочем окружении нет. В каталоге OpenRouter есть `meta/muse-ember-1.1:free` через OpenRouter с закреплённым провайдером `meta`. Текущая конфигурация клиента запрещает fallback и ненулевую цену для OpenRouter. [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs) · [Лимиты Free Plan](https://console.groq.com/docs/rate-limits) · [Карточка бесплатного маршрута OpenRouter](https://openrouter.ai/meta/muse-ember-1.1:free)
+
+| Tuning, 10 отзывов, v1/A1 | Gemini 3.1 Flash-Lite | GPT-OSS 20B / Groq |
+| --- | ---: | --- |
+| Precision / Recall / F1 | 0,800 / 1,000 / 0,889 | Ожидает ключа Free Plan |
+| Дословные цитаты | 5 / 5 | — |
+| Входные / выходные токены | 1 364 / 1 225 | — |
+| HTTP-попытки | 5 | — |
+| Полное время | 95,562 с | — |
+| Неподтверждённые детали / структурированные повторы | 3 / 0 | — |
+
+Профиль для одного сравнения из каталога `backend`. После проверки тарифа добавьте ключ в локальный `.env`. Профиль хранит только имя переменной окружения.
+
+```bash
+mkdir -p experiments/.cache
+cat > experiments/.cache/groq-v1.profile.json <<'JSON'
+[
+  {
+    "name": "groq_gpt_oss_20b",
+    "api_key_env": "GROQ_API_KEY",
+    "base_url": "https://api.groq.com/openai/v1",
+    "model": "openai/gpt-oss-20b",
+    "response_mode": "json_schema",
+    "batch_size": 20,
+    "max_concurrency": 3,
+    "requests_per_minute": 8,
+    "max_requests": 24,
+    "max_output_tokens": 4096,
+    "timeout_seconds": 60,
+    "max_retries": 3
+  }
+]
+JSON
+LLM_MAX_INPUT_BYTES=24000 ANALYSIS_TIMEOUT_SECONDS=300 \
+  uv run --locked --env-file .env python -m experiments.compare_models \
+  --input experiments/data/evaluation.csv --split tuning --count 10 \
+  --variant a1 --prompt-version v1 --profiles experiments/.cache/groq-v1.profile.json \
+  --run-id tuning-v1-groq-gpt-oss-20b --confirm-free-network
+```
+
+Используйте утверждённые аннотации из PR #21, `backend/experiments/data/qa/annotations.json`. Для новой модели сделайте отдельные `matches.json` и `unsupported.json` и запустите существующий `experiments.evaluate` с оригинальным `evaluation.csv`. HTTP-попытки, токены, время и структурированные повторы читайте из артефакта или диагностики сбоя. Исторический Gemini включал два транспортных повтора.
+
+### Сравнение группировки
+
+Эксперимент использует `intfloat/multilingual-e5-small` с закреплённой ревизией `fd1525a9fd15316a2d503bf26ab031a61d056e98` и SHA-256 файлов. Для симметрической кластеризации используется `query: ` на всех входах, masked mean pooling и L2-нормализация. Кластеризация агломеративная, cosine distance, average linkage. Отдельная группа `grouping-experiment` фиксирует версии ONNX Runtime, tokenizer, NumPy и SciPy. [Модель](https://huggingface.co/intfloat/multilingual-e5-small/tree/fd1525a9fd15316a2d503bf26ab031a61d056e98/onnx) · [Префикс и pooling](https://huggingface.co/intfloat/multilingual-e5-small#faq) · [SciPy linkage](https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html)
+
+Локальный smoke официальной модели на трёх синтетических формулировках подтвердил нормализованные векторы размерности 384 и сохранение всех жалоб. SHA-проверка и загрузка заняли 1,894 с. Кодирование и кластеризация — 0,026 с, CPU — 0,028 с, 38 токенов энкодера и 0 LLM-запросов. Это проверка выполнения кода на CPU. Полноценные метрики ожидают опубликованный набор с повторяющимися жалобами и ручной проверкой групп. [Issue #2](https://github.com/Pechenkai/reviewlens/issues/2) · [Issue #5](https://github.com/Pechenkai/reviewlens/issues/5)
+
+После публикации набора возьмите два непересекающихся раздела `tuning` и `evaluation`. В каждом нужны положительные пары. Используйте `id,text` CSV и формат `annotations.json` с точными evidence и `provenance: {"source":"synthetic","status":"human_reviewed"}`. Скрипт проверяет состав и фиксирует вход без меток групп для A1/A2. Храните CSV, разметку и выходы отдельно от реального holdout.
+
+```bash
+uv sync --locked --group grouping-experiment --python 3.12
+MODEL_DIR=experiments/.cache/e5-small
+REVISION=fd1525a9fd15316a2d503bf26ab031a61d056e98
+mkdir -p "$MODEL_DIR"
+for file in model.onnx tokenizer.json; do
+  curl -fL "https://huggingface.co/intfloat/multilingual-e5-small/resolve/$REVISION/onnx/$file" \
+    -o "$MODEL_DIR/$file" || break
+done
+
+uv run --locked --group grouping-experiment python -m experiments.compare_grouping freeze \
+  --input "$BENCH_CSV" --annotations "$BENCH_LABELS" --split evaluation --output "$FROZEN"
+
+uv run --locked python - "$FROZEN" "$BENCH_MANIFEST" <<'PY_MANIFEST'
+import json
+import sys
+from pathlib import Path
+
+frozen = json.loads(Path(sys.argv[1]).read_text())
+ids = [r["id"] for r in frozen["original_reviews"]]
+Path(sys.argv[2]).write_text(json.dumps({"review_ids": {"evaluation": ids}}))
+PY_MANIFEST
+COUNT="$(uv run --locked python -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["original_reviews"]))' "$FROZEN")"
+for variant in a1 a2; do
+  uv run --locked --env-file .env python -m experiments.compare_models \
+    --input "$BENCH_CSV" --manifest "$BENCH_MANIFEST" --split evaluation --count "$COUNT" \
+    --profiles "$GEMINI_PROFILE" --variant "$variant" --prompt-version v1 \
+    --frozen-extraction "$FROZEN" --run-id synthetic-grouping-eval-v1 --confirm-free-network || break
+done
+
+uv run --locked --group grouping-experiment python -m experiments.compare_grouping compare \
+  --input "$BENCH_CSV" --annotations "$BENCH_LABELS" --evaluation-frozen "$FROZEN" \
+  --model-dir "$MODEL_DIR" --a1 "$A1" --a2 "$A2"
+```
+
+Задайте пути `BENCH_CSV`, `BENCH_LABELS`, `FROZEN`, `BENCH_MANIFEST` и `GEMINI_PROFILE` перед запуском. Используйте только закреплённый бесплатный профиль Gemini. Присвойте `A1` и `A2` пути, напечатанные парным прогоном. Пороги 0,10–0,40 с шагом 0,05 проверяются только на tuning. Итоговый тест оценивается один раз выбранным порогом. Отдельный отчёт включает пары, ошибки слияния и разделения, сохранённые единичные жалобы, длительность, запросы, токены и вычислительные затраты.
+
+### Учёт пользовательских исправлений
+
+Локальный PoC сохраняет исправление только с согласием, читает его для того же приложения и позволяет удалить запись. В фиксированном офлайн-примере pairwise F1 изменился с 0,667 до 1,000. В реальном Gemini на синтетических жалобах оба результата совпали с эталоном, F1 1,000 в обеих частях. Контекст добавил 43 входных токена. [Протокол, пример JSON и замеры](feedback-learning.md)
+
+### Продуктовый замер с конкурентом
+
+Продакт-менеджер согласует отдельный CSV и до просмотра отчётов отмечает важные проблемы по влиянию на решение. В `gold.json` запишите `reviews_sha256` согласованного CSV, `frozen_at` с часовым поясом и `issues` с полями `id`, `description`, `important`. Отдельно согласуйте список критичных проблем. Частота упоминаний может использоваться как справочная статистика. Важность определяется экспертной разметкой.
+
+Для каждого метода запишите `method`, `started_at`, `gold_sha256`, `processing_seconds` до первого отчёта, `manual_review_seconds` до готового решения, `predicted_issue_ids` исходного отчёта и `matches` с ручными соответствиями один к одному. В ручной базовой линии вся работа относится ко времени ручной проверки. Код сверяет хеши и время фиксации, считает полное время, долю экономии, ложные проблемы и Recall важных проблем. При отсутствии важных проблем Recall имеет значение `null`.
+
+```bash
+uv run --locked python -m experiments.product_evaluation \
+  --reviews-csv reviews.csv --gold gold.json --run reviewlens.json --baseline competitor.json
+```
+
+Предложение для согласования с руководителем: на серии из трёх парных наборов сократить полное время минимум на 30%, найти минимум 90% важных проблем, пропустить 0 согласованных критических проблем и получить не больше ложных проблем, чем конкурент. Готовность платить измеряется отдельно как согласие на подписку по заранее названной цене. Согласованный продуктовый набор и разметка важности ещё не получены. Текущий holdout для такого подсчёта не используется.
+
+### Разметка и метрики
+
 Проверяющий читает оригинал и помечает каждую предсказанную жалобу. Жалоба должна описывать конкретный сбой, неудобство, ограничение или проблему производительности, а цитата должна подтверждать её смысл. Пропущенные жалобы добавляются с дословной цитатой и эталонной группой. После проверки размеченные записи и ручное соответствие ID используются для подсчёта Precision, Recall и F1 извлечения. Группировка оценивается по pairwise Precision, Recall и F1 на сопоставленных жалобах, с отдельным учётом ложных слияний, разделений и сохранения единичных групп. При сравнении сводок каждое отдельное неподтверждённое утверждение считается один раз в пределах группы. [Лист tuning](../backend/experiments/data/qa/tuning-review.md) · [Лист holdout](../backend/experiments/data/qa/holdout.md) · [Скрипт оценки](../backend/experiments/evaluate.py)
 
 ## Как сохранить разметку и посчитать метрики
