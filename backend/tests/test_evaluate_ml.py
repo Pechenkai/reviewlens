@@ -80,6 +80,8 @@ def test_reports_missed_spurious_merges_splits_and_retained_singletons(case):
     assert extraction["spurious_predicted_ids"] == ["pred-6"]
     grouping = result["grouping"]
     assert grouping["pairwise_on_matched_complaints"]["f1"] == 1 / 3
+    assert grouping["matched_complaint_count"] == 5
+    assert grouping["gold_positive_pairs"] == grouping["predicted_positive_pairs"] == 3
     assert grouping["wrong_merge_pairs"] == grouping["wrong_split_pairs"] == 2
     assert grouping["retained_gold_singleton_ids"] == ["gold-5"]
     assert grouping["singleton_recall"] == 1 / 3
@@ -147,6 +149,37 @@ def test_all_summary_counts_must_be_reviewed(case):
 def test_unreviewed_reviews_are_rejected_only_in_selected_split(case):
     with pytest.raises(ValueError, match="Unreviewed annotation: tune"):
         evaluate(case, "tuning")
+
+
+def test_llm_assisted_draft_requires_confirmation(case):
+    case[0]["provenance"] = {
+        "source": "LLM-assisted",
+        "status": "pending_human_review",
+    }
+    with pytest.raises(ValueError, match="pending human review"):
+        evaluate(case)
+    case[0]["provenance"]["status"] = "human_reviewed"
+    assert evaluate(case)["extraction"]["true_positives"] == 5
+
+
+def test_all_gold_singletons_distinguish_undefined_from_false_merges(case):
+    for row in case[0]["reviews"][:-1]:
+        row["complaints"][0]["group_id"] = row["review_id"]
+
+    grouping = evaluate(case)["grouping"]
+    assert grouping["gold_positive_pairs"] == 0
+    assert grouping["predicted_positive_pairs"] == 3
+    pairwise = grouping["pairwise_on_matched_complaints"]
+    assert pairwise["precision"] == pairwise["f1"] == 0
+    assert pairwise["recall"] is None
+
+    case[1]["issues"] = [
+        {"group": {"id": f"p{i}", "complaint_ids": [f"pred-{i}"]}} for i in range(1, 7)
+    ]
+    grouping = evaluate(case)["grouping"]
+    assert grouping["gold_positive_pairs"] == grouping["predicted_positive_pairs"] == 0
+    pairwise = grouping["pairwise_on_matched_complaints"]
+    assert pairwise["precision"] is pairwise["recall"] is pairwise["f1"] is None
 
 
 def test_review_with_no_complaints_has_no_defined_precision_or_recall():

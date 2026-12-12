@@ -250,8 +250,6 @@ async def compare(args: argparse.Namespace) -> None:
             raise ValueError("В разбиении manifest найдены повторяющиеся ID.")
     reviews = load_reviews(args.input, args.count, selected)
     variant = args.variant
-    if variant == "a2" and args.frozen_extraction is None:
-        raise ValueError("Для A2 передайте --frozen-extraction с общим набором жалоб.")
     frozen, extraction_sha256, extraction_prompt_sha256, frozen_extraction_seconds = (
         load_frozen_extraction(args.frozen_extraction, reviews)
         if args.frozen_extraction

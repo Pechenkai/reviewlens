@@ -31,6 +31,9 @@ def performance(run: SavedExperiment) -> dict[str, float | int | None]:
         )
         if candidates is not None
         else None,
+        "pacing": sum(a.pacing_seconds for a in candidates)
+        if candidates is not None
+        else None,
         "backoff": sum(a.backoff_seconds for a in candidates)
         if candidates is not None
         else None,
@@ -94,9 +97,21 @@ def compare(
                 for metric in ("precision", "recall", "f1")
             }
         )
-        perf["grouping_f1"] = quality["grouping"]["pairwise_on_matched_complaints"][
-            "f1"
-        ]
+        pairwise = quality["grouping"]["pairwise_on_matched_complaints"]
+        perf.update(
+            {
+                f"grouping_{metric}": pairwise[metric]
+                for metric in ("precision", "recall", "f1")
+            }
+        )
+        for field in (
+            "matched_complaint_count",
+            "gold_positive_pairs",
+            "predicted_positive_pairs",
+            "wrong_merge_pairs",
+            "wrong_split_pairs",
+        ):
+            perf[field] = quality["grouping"][field]
         perf["exact_evidence_rate"] = quality["evidence"]["exact_substring_rate"]
         perf["unsupported"] = quality["summaries"]["unsupported_detail_count"]
         records.append(perf)
@@ -113,6 +128,7 @@ def compare(
         ("success_http", "Успешные HTTP-попытки, сумма с"),
         ("failed_http", "Неуспешные HTTP-попытки, сумма с"),
         ("retry_http", "Попытки №2 и выше, сумма с (включая успешные)"),
+        ("pacing", "Ожидание RPM, сумма с"),
         ("backoff", "Retry backoff, сумма с"),
         ("requests", "HTTP-попытки"),
         ("input_tokens", "Входные токены"),
@@ -121,7 +137,14 @@ def compare(
         ("extraction_precision", "Extraction precision"),
         ("extraction_recall", "Extraction recall"),
         ("extraction_f1", "Extraction F1"),
+        ("grouping_precision", "Grouping pairwise precision"),
+        ("grouping_recall", "Grouping pairwise recall"),
         ("grouping_f1", "Grouping pairwise F1"),
+        ("matched_complaint_count", "Сопоставленные жалобы"),
+        ("gold_positive_pairs", "Эталонные положительные пары"),
+        ("predicted_positive_pairs", "Предсказанные положительные пары"),
+        ("wrong_merge_pairs", "Ошибочно объединённые пары"),
+        ("wrong_split_pairs", "Ошибочно разделённые пары"),
         ("exact_evidence_rate", "Доля точных цитат"),
         ("unsupported", "Неподтверждённые детали"),
     ):
@@ -135,6 +158,10 @@ def compare(
             format_value((run.stage_seconds or {}).get(stage)) for run in (a1, a2)
         ]
         rows.append(f"| Стадия `{stage}`, с | {values[0]} | {values[1]} |")
+    rows.append(
+        "\nПары считаются среди сопоставленных жалоб. "
+        "Прочерк в метрике означает отсутствие знаменателя."
+    )
     return "\n".join(rows)
 
 

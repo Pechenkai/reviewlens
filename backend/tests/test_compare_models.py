@@ -1,6 +1,7 @@
 import argparse
 import json
 
+import httpx
 import pytest
 
 from experiments import compare_models as runner
@@ -48,7 +49,9 @@ def experiment(tmp_path, monkeypatch):
     )
 
 
-async def test_confirmation_gates_uncached_comparison(experiment):
+@pytest.mark.parametrize("variant", ["a1", "a2"])
+async def test_confirmation_gates_uncached_comparison(experiment, variant):
+    experiment.variant = variant
     with pytest.raises(LLMError, match="confirm-free-network"):
         await runner.compare(experiment)
     assert not experiment.cache_dir.exists()
@@ -163,12 +166,73 @@ def test_profile_validation_does_not_echo_accidental_secret(
     assert "do-not-echo-this-key" not in capsys.readouterr().err
 
 
-async def test_a2_demands_frozen_extraction_before_network(experiment):
+async def test_a2_can_run_full_analysis_on_new_data(experiment, monkeypatch):
     experiment.variant = "a2"
     experiment.confirm_free_network = True
-    with pytest.raises(ValueError, match="frozen-extraction"):
-        await runner.compare(experiment)
-    assert not experiment.cache_dir.exists()
+    experiment.input.write_text("id,text\nabc,Save fails\n")
+    profile = json.loads(experiment.profiles.read_text())
+    profile[0]["requests_per_minute"] = 100_000
+    experiment.profiles.write_text(json.dumps(profile))
+    recorded = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        name = body["response_format"]["json_schema"]["name"]
+        recorded.append(name)
+        if name == "ExtractionResponse":
+            content = {
+                "reviews": [
+                    {
+                        "review_id": "abc",
+                        "complaints": [
+                            {
+                                "description": "Сохранение не работает",
+                                "evidence": "Save fails",
+                            }
+                        ],
+                    }
+                ]
+            }
+        else:
+            assert name == "CombinedGroupResponse"
+            [item] = json.loads(body["messages"][1]["content"])["complaints"]
+            content = {
+                "groups": [
+                    {
+                        "complaint_ids": [item["id"]],
+                        "title": "Сохранение",
+                        "description": "Сохранение не работает.",
+                    }
+                ]
+            }
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps(content)},
+                    }
+                ],
+                "usage": {"prompt_tokens": 23, "completion_tokens": 11},
+            },
+        )
+
+    async_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        runner.httpx,
+        "AsyncClient",
+        lambda **kwargs: async_client(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    await runner.compare(experiment)
+
+    [cache] = experiment.cache_dir.glob("*.json")
+    result = runner.SavedExperiment.model_validate_json(cache.read_bytes())
+    assert recorded == ["ExtractionResponse", "CombinedGroupResponse"]
+    assert result.frozen_extraction_sha256 is None
+    assert result.requests == 2
+    assert result.summary.total_issues == 1
+    assert result.issues[0].reviews[0].evidence == ["Save fails"]
 
 
 def test_frozen_extraction_matches_originals_and_affects_run_cache(tmp_path):

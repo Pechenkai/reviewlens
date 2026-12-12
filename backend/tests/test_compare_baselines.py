@@ -51,6 +51,19 @@ def artifact(variant, complaints):
         frozen_extraction_sha256="same-input",
         frozen_extraction_seconds=3,
         stage_seconds={"aggregation": 0.1},
+        attempts=[
+            {
+                "request_number": 1,
+                "call_id": 1,
+                "attempt_number": 1,
+                "schema": "GroupResponse",
+                "reason": "success",
+                "http_status": 200,
+                "duration_seconds": 0.5,
+                "pacing_seconds": 1.25,
+                "queue_seconds": 0,
+            }
+        ],
     )
 
 
@@ -88,7 +101,13 @@ def test_comparison_reports_human_metrics_and_original_elapsed_time():
     unsupported = {"a1": {"i1": 1}, "a2": {"i1": 0, "i2": 0}}
     table = compare(a1, a2, annotations, matches, unsupported)
     assert "| Extraction F1 | 1.000 | 1.000 |" in table
+    assert "| Grouping pairwise precision | 1.000 | — |" in table
+    assert "| Grouping pairwise recall | 1.000 | 0.000 |" in table
     assert "| Grouping pairwise F1 | 1.000 | 0.000 |" in table
+    assert "| Эталонные положительные пары | 1 | 1 |" in table
+    assert "| Предсказанные положительные пары | 1 | 0 |" in table
+    assert "| Ошибочно разделённые пары | 0 | 1 |" in table
+    assert "| Ожидание RPM, сумма с | 1.250 | 1.250 |" in table
     assert "| Неподтверждённые детали | 1 | 0 |" in table
     assert "| Оценка полного времени с общим извлечением, с | 5.000 | 5.000 |" in table
     with pytest.raises(ValueError, match="одинаковое замороженное"):

@@ -1,0 +1,310 @@
+{
+  "provenance": {
+    "source": "LLM-assisted",
+    "status": "human_reviewed"
+  },
+  "reviews": [
+    {
+      "review_id": "24b9f282-825b-4a64-abe8-908ea7f31d56",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-24b9f282-825b-4a64-abe8-908ea7f31d56:1",
+          "description": "Навязчивые просьбы оценить приложение во время использования",
+          "evidence": "don't nag for a rating in the middle of using your product",
+          "group_id": "G01"
+        }
+      ]
+    },
+    {
+      "review_id": "319d6f9c-cc95-4ee9-9c93-66644172b3e8",
+      "split": "tuning",
+      "complaints": []
+    },
+    {
+      "review_id": "9be81905-7840-4285-a135-1bab7efdce5c",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-9be81905-7840-4285-a135-1bab7efdce5c:1",
+          "description": "Сказанное становится понятным с задержкой",
+          "evidence": "jaldi baat nahi samajh mein Aati Hai",
+          "group_id": "G02"
+        }
+      ]
+    },
+    {
+      "review_id": "26f5f148-3d9d-4ff8-bed1-97698c0ffab3",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-26f5f148-3d9d-4ff8-bed1-97698c0ffab3:1",
+          "description": "Приложение не создаёт PDF-файл",
+          "evidence": "perplexity doesn't create pdf file.",
+          "group_id": "G03"
+        }
+      ]
+    },
+    {
+      "review_id": "2cd01a80-c63c-404d-89ad-5f96b506a337",
+      "split": "tuning",
+      "complaints": []
+    },
+    {
+      "review_id": "751cec9c-2b39-40ce-b5b8-345cbe8a9d20",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-751cec9c-2b39-40ce-b5b8-345cbe8a9d20:1",
+          "description": "Трудно открыть историю чатов",
+          "evidence": "you made reaching the chat history hard",
+          "group_id": "G04"
+        }
+      ]
+    },
+    {
+      "review_id": "fce9fd92-3744-44ae-8179-96997a82fd63",
+      "split": "tuning",
+      "complaints": []
+    },
+    {
+      "review_id": "fc38fdea-6365-4bd5-b8de-9c13c4592e2d",
+      "split": "tuning",
+      "complaints": []
+    },
+    {
+      "review_id": "19eed82c-6279-46d2-8d54-d79915e342c0",
+      "split": "tuning",
+      "complaints": []
+    },
+    {
+      "review_id": "d8d242f2-5e96-4575-bdaa-ba259a185226",
+      "split": "tuning",
+      "complaints": []
+    },
+    {
+      "review_id": "f49ea2bc-1cc3-486a-a125-62ab6b541455",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "8abbdb02-91fd-4a3b-93b5-6ac61f5acd24",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "7a0eb797-6886-475a-86c6-dbe7fa94ecee",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "48807239-9e9b-4d1c-8470-6ced41fa5c97",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "aea9292d-5525-4339-9163-a1bc3ee15838",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "09e05b3c-b199-4429-926d-41f29dbdf222",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "e354e688-0845-4606-b472-9def43cc3b02",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "7b396fb6-f3bf-4d21-92cc-8b500d0edecf",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "13d8a008-12e5-469e-b5c6-f8c33d4d6798",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-13d8a008-12e5-469e-b5c6-f8c33d4d6798:1",
+          "description": "Взаимодействие сводится к поиску вместо диалога",
+          "evidence": "Chat gpt is like a human but this just searches",
+          "group_id": "H03"
+        }
+      ]
+    },
+    {
+      "review_id": "4e8bb874-6c4e-40a7-96d7-b4bc4a70d9de",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-4e8bb874-6c4e-40a7-96d7-b4bc4a70d9de:1",
+          "description": "Ответы содержат слишком много фактов",
+          "evidence": "I just don't like that it gives u a LOT of facts about it",
+          "group_id": "H04"
+        }
+      ]
+    },
+    {
+      "review_id": "eeb3de47-f558-44e9-b11c-beb28d9ed8c8",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-eeb3de47-f558-44e9-b11c-beb28d9ed8c8:1",
+          "description": "Приложение плохо справляется с задачами на логическое мышление",
+          "evidence": "Helps with coding seamlessly but not on logical reasoning or thinking.",
+          "group_id": "H05"
+        }
+      ]
+    },
+    {
+      "review_id": "46404c5a-d1ca-4fbe-a4fb-de131d75b142",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "1230ef44-3f13-4059-a54d-d9a9deea680c",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-1230ef44-3f13-4059-a54d-d9a9deea680c:1",
+          "description": "Высокая стоимость подписки",
+          "evidence": "the subscription price is very high",
+          "group_id": "H06"
+        }
+      ]
+    },
+    {
+      "review_id": "2bf79c73-22d1-47cb-a1b8-daf64aee8a95",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "b7da74b0-4278-42f6-b127-d6d6a87ddc2d",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-b7da74b0-4278-42f6-b127-d6d6a87ddc2d:1",
+          "description": "Приложение показывает контент на английском при настройке польского",
+          "evidence": "I set Polish language everywhere, but I'm getting content in English",
+          "group_id": "H07"
+        },
+        {
+          "id": "gold-b7da74b0-4278-42f6-b127-d6d6a87ddc2d:2",
+          "description": "Бот плохо понимает пользователя при голосовом взаимодействии",
+          "evidence": "Speaking with bot is far behind. Poor quality of understanding",
+          "group_id": "H08"
+        },
+        {
+          "id": "gold-b7da74b0-4278-42f6-b127-d6d6a87ddc2d:3",
+          "description": "Неудобный голосовой режим hands-free",
+          "evidence": "poor option hands free",
+          "group_id": "H09"
+        }
+      ]
+    },
+    {
+      "review_id": "3a5cdeac-9dc0-45ad-9a70-7258c3e07eba",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-3a5cdeac-9dc0-45ad-9a70-7258c3e07eba:1",
+          "description": "Функция распознавания речи зависает",
+          "evidence": "It freezes",
+          "group_id": "H10"
+        },
+        {
+          "id": "gold-3a5cdeac-9dc0-45ad-9a70-7258c3e07eba:2",
+          "description": "Плохая запись речи, сопровождающаяся неподходящими ответами",
+          "evidence": "doesn't record well and results in inappropriate information",
+          "group_id": "H14"
+        }
+      ]
+    },
+    {
+      "review_id": "1239b41e-d5ce-41d8-9892-bcc50654dc13",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "6b569e29-f987-4663-904d-f8a1fc0918e9",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "48add819-f9e7-41fc-97e0-922b9e4f098c",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-48add819-f9e7-41fc-97e0-922b9e4f098c:1",
+          "description": "Много фильтров при обработке запросов",
+          "evidence": "many filters but okay for general neutral questions",
+          "group_id": "H12"
+        }
+      ]
+    },
+    {
+      "review_id": "15ad85b5-8ada-4382-9c06-256cbc540136",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "b63f0120-4d40-4291-a8b1-9bd101d7bc98",
+      "split": "evaluation",
+      "complaints": [
+        {
+          "id": "gold-b63f0120-4d40-4291-a8b1-9bd101d7bc98:1",
+          "description": "Ответ в сохранённом чате отличается в веб-версии и мобильном приложении",
+          "evidence": "the response that shows on the mobile app does not match with the response in the browser",
+          "group_id": "H13"
+        }
+      ]
+    },
+    {
+      "review_id": "5b4941f2-5337-4583-9457-d179b6b5de49",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "e9deeb6f-8083-48d2-a270-79ab9707ec78",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "f343e466-42e3-4fd3-8220-b74852904672",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "273699a1-d475-45d8-8a5f-3344c9f14ce0",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "5da05298-db56-4762-a5e0-eb7cc18592c2",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "438b0f04-7ab4-4721-bce7-f079265903bf",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "ef6f53df-f4f8-489d-b41f-efe2a8d9ea50",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "6ebf52ab-37bd-48b4-a6b5-c1b774a1b0c3",
+      "split": "evaluation",
+      "complaints": []
+    },
+    {
+      "review_id": "a105cac9-1f1e-49d2-9921-2305de499a0f",
+      "split": "evaluation",
+      "complaints": []
+    }
+  ]
+}
