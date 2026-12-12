@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import completed from '../../docs/examples/analysis_completed_response.json'
+import processing from '../../docs/examples/analysis_processing_response.json'
 import accepted from '../../docs/examples/analysis_create_response.json'
 import failed from '../../docs/examples/analysis_failed_response.json'
 import upload from '../../docs/examples/dataset_upload_response.json'
@@ -203,5 +205,98 @@ describe('HTTP API', () => {
 
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('runtime response validation', () => {
+  const api = createHttpApi({ baseUrl })
+  const pending = {
+    analysis_id: 'analysis_001',
+    status: 'pending',
+    stage: null,
+    progress: null,
+    summary: null,
+    issues: [],
+  }
+
+  it.each([pending, processing, completed, failed])(
+    'accepts a valid $status report',
+    async (body) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body)))
+      await expect(api.getAnalysis(body.analysis_id)).resolves.toEqual(body)
+    },
+  )
+
+  it.each([
+    ['missing summary', { ...completed, summary: undefined }],
+    ['missing issues', { ...completed, issues: undefined }],
+    ['unknown status', { ...completed, status: 'ready' }],
+    [
+      'invalid nullable rating',
+      {
+        ...completed,
+        summary: { ...completed.summary, average_rating: '3.2' },
+      },
+    ],
+    ['invalid stage', { ...processing, stage: 'unknown' }],
+    ['progress for pending', { ...pending, progress: 10 }],
+    ['unexpected error', { ...pending, error: failed.error }],
+    ['non-terminal failure code', { ...failed, error: apiError.error }],
+  ])('rejects analysis with %s', async (_label, body) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body)))
+    await expect(api.getAnalysis('analysis_001')).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+      status: 200,
+    })
+  })
+
+  it.each([
+    { ...issue, reviews: [] },
+    { ...issue, reviews: [{ ...issue.reviews[0], evidence: undefined }] },
+    {
+      ...issue,
+      reviews: [{ ...issue.reviews[0], evidence: ['missing fragment'] }],
+    },
+    { ...issue, reviews: [{ ...issue.reviews[0], date: '2026-02-31' }] },
+  ])('rejects malformed details', async (body) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body)))
+    await expect(
+      api.getIssueDetails('analysis_001', issue.id),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+
+  it('rejects malformed dataset, start, health and error responses', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ ...upload, preview: [] }))
+        .mockResolvedValueOnce(
+          Response.json(
+            { analysis_id: 'analysis_001', status: 'failed' },
+            { status: 202 },
+          ),
+        )
+        .mockResolvedValueOnce(Response.json({ status: 'ready' }))
+        .mockResolvedValueOnce(
+          Response.json(
+            { error: { code: 'UNRECOGNIZED', message: 'raw proxy error' } },
+            { status: 404 },
+          ),
+        ),
+    )
+    await expect(api.loadDemoReviews()).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    })
+    await expect(
+      api.createAnalysis({ dataset_id: upload.dataset_id }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    await expect(api.getHealth()).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    })
+    await expect(api.getAnalysis('analysis_001')).rejects.toMatchObject({
+      code: 'HTTP_ERROR',
+      status: 404,
+    })
   })
 })

@@ -1,4 +1,12 @@
 import { ApiRequestError } from './errors'
+import {
+  isAnalysisCreated,
+  isAnalysisResult,
+  isApiError,
+  isDataset,
+  isHealth,
+  isIssueDetails,
+} from './response-validators'
 import type { ReviewLensApi } from './types'
 
 interface HttpClientOptions {
@@ -11,25 +19,13 @@ function createHttpError(response: Response, body: unknown) {
   const retryAfterSeconds =
     retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null
 
-  if (typeof body === 'object' && body !== null && 'error' in body) {
-    const { error } = body
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      typeof error.code === 'string' &&
-      error.code.trim() &&
-      'message' in error &&
-      typeof error.message === 'string' &&
-      error.message.trim()
-    ) {
-      return new ApiRequestError(
-        error.code,
-        error.message,
-        response.status,
-        retryAfterSeconds,
-      )
-    }
+  if (isApiError(body)) {
+    return new ApiRequestError(
+      body.error.code,
+      body.error.message,
+      response.status,
+      retryAfterSeconds,
+    )
   }
 
   return new ApiRequestError(
@@ -49,6 +45,7 @@ export function createHttpApi({
   async function request<T>(
     path: string,
     init: RequestInit,
+    validate: (value: unknown, status: number) => value is T,
     signal?: AbortSignal,
   ): Promise<T> {
     signal?.throwIfAborted()
@@ -74,12 +71,7 @@ export function createHttpApi({
       })
 
       if (!response.ok) throw createHttpError(response, body)
-      if (
-        body === undefined ||
-        body === null ||
-        typeof body !== 'object' ||
-        Array.isArray(body)
-      ) {
+      if (!validate(body, response.status)) {
         throw new ApiRequestError(
           'INVALID_RESPONSE',
           'Сервис вернул ответ в неожиданном формате.',
@@ -87,7 +79,7 @@ export function createHttpApi({
         )
       }
 
-      return body as T
+      return body
     } catch (error) {
       signal?.throwIfAborted()
 
@@ -113,10 +105,15 @@ export function createHttpApi({
     uploadReviews(file, signal) {
       const body = new FormData()
       body.append('file', file)
-      return request('/api/reviews/upload', { method: 'POST', body }, signal)
+      return request(
+        '/api/reviews/upload',
+        { method: 'POST', body },
+        isDataset,
+        signal,
+      )
     },
     loadDemoReviews(signal) {
-      return request('/api/reviews/demo', { method: 'POST' }, signal)
+      return request('/api/reviews/demo', { method: 'POST' }, isDataset, signal)
     },
     createAnalysis({ dataset_id }, signal) {
       return request(
@@ -126,6 +123,7 @@ export function createHttpApi({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ dataset_id }),
         },
+        isAnalysisCreated,
         signal,
       )
     },
@@ -133,18 +131,20 @@ export function createHttpApi({
       return request(
         `/api/analysis/${encodeURIComponent(analysisId)}`,
         { method: 'GET', cache: 'no-store' },
+        isAnalysisResult,
         signal,
       )
     },
     getIssueDetails(analysisId, issueId, signal) {
       return request(
         `/api/analysis/${encodeURIComponent(analysisId)}/issues/${encodeURIComponent(issueId)}`,
-        { method: 'GET' },
+        { method: 'GET', cache: 'no-store' },
+        isIssueDetails,
         signal,
       )
     },
     getHealth(signal) {
-      return request('/health', { method: 'GET' }, signal)
+      return request('/health', { method: 'GET' }, isHealth, signal)
     },
   }
 }

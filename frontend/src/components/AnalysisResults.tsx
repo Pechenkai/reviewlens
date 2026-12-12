@@ -11,6 +11,7 @@ import type { AnalysisResult, Issue } from '../api/types'
 import { formatDuration, formatInteger, formatRating } from '../lib/format'
 import { IssueDrawer } from './results/IssueDrawer'
 import { IssueTable } from './results/IssueTable'
+import { defaultIssueFilters, visibleIssues } from './results/issue-order'
 import './results/results.css'
 
 function ChartStatus({ unavailable = false }: { unavailable?: boolean }) {
@@ -45,7 +46,9 @@ export function AnalysisResults({
   onReset: () => void
 }) {
   const [selectedIssue, setSelectedIssue] = useState<Issue | null>(null)
+  const [filters, setFilters] = useState(defaultIssueFilters)
   const { summary, issues } = result
+  const displayedIssues = visibleIssues(issues, filters)
   const metrics = [
     {
       label: 'Проанализировано отзывов',
@@ -118,12 +121,18 @@ export function AnalysisResults({
         ))}
       </dl>
 
-      {issues.length > 0 && (
+      {displayedIssues.length > 0 && (
         <Suspense fallback={<ChartStatus />}>
-          <IssueChart issues={issues} onOpenIssue={setSelectedIssue} />
+          <IssueChart issues={displayedIssues} onOpenIssue={setSelectedIssue} />
         </Suspense>
       )}
-      <IssueTable issues={issues} onOpenIssue={setSelectedIssue} />
+      <IssueTable
+        issues={displayedIssues}
+        totalIssues={issues.length}
+        filters={filters}
+        onFilterChange={setFilters}
+        onOpenIssue={setSelectedIssue}
+      />
 
       {selectedIssue && (
         <IssueDrawer

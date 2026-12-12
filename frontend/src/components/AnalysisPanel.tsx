@@ -39,7 +39,10 @@ export function AnalysisPanel({
     dataset.dataset_id,
     analysis.analysis_id,
   )
-  const result = statusQuery.data
+  const result =
+    statusQuery.data?.status === 'completed' && statusQuery.isFetching
+      ? undefined
+      : statusQuery.data
   const showDashboard = result?.status === 'completed' && !statusQuery.error
   let content
 
@@ -117,7 +120,7 @@ export function AnalysisPanel({
     const stage = result?.status === 'processing' ? result.stage : null
     const progress = result?.status === 'processing' ? result.progress : null
     const activeStep = stages.findIndex(({ id }) => id === stage)
-    const status = result?.status ?? analysis.status
+    const status = result?.status ?? statusQuery.data?.status ?? analysis.status
     const title =
       status === 'completed'
         ? 'Загружаем результаты'

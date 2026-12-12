@@ -3,6 +3,18 @@ import type { Issue, IssuePriority } from '../../api/types'
 export type IssueOrder = 'priority' | 'count' | 'share' | 'rating'
 export type PriorityFilter = IssuePriority | 'all'
 
+export interface IssueFilters {
+  search: string
+  priority: PriorityFilter
+  order: IssueOrder
+}
+
+export const defaultIssueFilters: IssueFilters = {
+  search: '',
+  priority: 'all',
+  order: 'priority',
+}
+
 const priorityRank: Record<IssuePriority, number> = {
   high: 0,
   medium: 1,
@@ -34,9 +46,7 @@ const ordering: Record<IssueOrder, (a: Issue, b: Issue) => number> = {
 
 export function visibleIssues(
   issues: Issue[],
-  search: string,
-  priority: PriorityFilter,
-  order: IssueOrder,
+  { search, priority, order }: IssueFilters,
 ) {
   const match = search.trim().normalize('NFC').toLocaleLowerCase('ru-RU')
   return issues

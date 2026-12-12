@@ -1,46 +1,43 @@
 import { ArrowUpRight, ListChecks, Search } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import type { Issue } from '../../api/types'
 import { formatInteger, formatRating, formatShare } from '../../lib/format'
 import { Button } from '../ui'
 import { PriorityBadge, priorityLabels } from './PriorityBadge'
-import { visibleIssues } from './issue-order'
-import type { IssueOrder, PriorityFilter } from './issue-order'
+import { defaultIssueFilters } from './issue-order'
+import type { IssueFilters, IssueOrder, PriorityFilter } from './issue-order'
 
 export function IssueTable({
   issues,
+  totalIssues,
+  filters,
+  onFilterChange,
   onOpenIssue,
 }: {
   issues: Issue[]
+  totalIssues: number
+  filters: IssueFilters
+  onFilterChange: (filters: IssueFilters) => void
   onOpenIssue: (issue: Issue) => void
 }) {
   const priorityId = useId()
   const orderId = useId()
-  const [search, setSearch] = useState('')
-  const [priority, setPriority] = useState<PriorityFilter>('all')
-  const [order, setOrder] = useState<IssueOrder>('priority')
-  const orderedIssues = visibleIssues(issues, search, priority, order)
+  const { search, priority, order } = filters
   const isFiltered =
     search.length > 0 || priority !== 'all' || order !== 'priority'
-
-  function reset() {
-    setSearch('')
-    setPriority('all')
-    setOrder('priority')
-  }
 
   return (
     <section className="panel issue-table-panel" aria-labelledby="issues-title">
       <div className="issue-table-header">
         <h3 id="issues-title">Выявленные проблемы</h3>
-        {issues.length > 0 && (
+        {totalIssues > 0 && (
           <p className="panel-description">
             Приоритет отражает распространённость проблемы среди всех отзывов.
           </p>
         )}
       </div>
 
-      {issues.length > 0 && (
+      {totalIssues > 0 && (
         <div className="issue-filters">
           <label className="issue-filter">
             <span>Поиск по названию</span>
@@ -49,7 +46,12 @@ export function IssueTable({
               <input
                 type="search"
                 value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)}
+                onChange={(event) =>
+                  onFilterChange({
+                    ...filters,
+                    search: event.currentTarget.value,
+                  })
+                }
               />
             </span>
           </label>
@@ -59,7 +61,10 @@ export function IssueTable({
               id={priorityId}
               value={priority}
               onChange={(event) =>
-                setPriority(event.currentTarget.value as PriorityFilter)
+                onFilterChange({
+                  ...filters,
+                  priority: event.currentTarget.value as PriorityFilter,
+                })
               }
             >
               <option value="all">Все приоритеты</option>
@@ -76,7 +81,10 @@ export function IssueTable({
               id={orderId}
               value={order}
               onChange={(event) =>
-                setOrder(event.currentTarget.value as IssueOrder)
+                onFilterChange({
+                  ...filters,
+                  order: event.currentTarget.value as IssueOrder,
+                })
               }
             >
               <option value="priority">По приоритету</option>
@@ -85,17 +93,21 @@ export function IssueTable({
               <option value="rating">По оценке, сначала низкие</option>
             </select>
           </div>
-          <Button variant="ghost" disabled={!isFiltered} onClick={reset}>
+          <Button
+            variant="ghost"
+            disabled={!isFiltered}
+            onClick={() => onFilterChange(defaultIssueFilters)}
+          >
             Сбросить фильтры
           </Button>
           <p className="issue-filter-count" role="status">
-            Показано {formatInteger(orderedIssues.length)} из{' '}
-            {formatInteger(issues.length)}
+            Показано {formatInteger(issues.length)} из{' '}
+            {formatInteger(totalIssues)}
           </p>
         </div>
       )}
 
-      {orderedIssues.length ? (
+      {issues.length ? (
         <div className="table-scroll">
           <table className="issue-table" aria-labelledby="issues-title">
             <thead>
@@ -111,7 +123,7 @@ export function IssueTable({
               </tr>
             </thead>
             <tbody>
-              {orderedIssues.map((issue) => (
+              {issues.map((issue) => (
                 <tr
                   key={issue.id}
                   onClick={(event) => {
@@ -157,12 +169,12 @@ export function IssueTable({
           </span>
           <div>
             <p>
-              {issues.length
+              {totalIssues
                 ? 'Проблемы не найдены.'
                 : 'В отзывах не найдено проблем.'}
             </p>
             <span>
-              {issues.length
+              {totalIssues
                 ? 'Измените запрос или сбросьте фильтры.'
                 : 'Можно вернуться к предпросмотру или проанализировать другой набор.'}
             </span>

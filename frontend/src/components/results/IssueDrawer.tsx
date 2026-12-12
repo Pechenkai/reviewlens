@@ -115,6 +115,7 @@ export function IssueDrawer({
     queryKey: ['issue', analysisId, issue.id],
     queryFn: ({ signal }) => api.getIssueDetails(analysisId, issue.id, signal),
     staleTime: Infinity,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
@@ -131,7 +132,8 @@ export function IssueDrawer({
     }
   }, [])
 
-  const snapshot = details.data ?? issue
+  const snapshot =
+    details.isFetching || details.error ? issue : (details.data ?? issue)
   const missingAnalysis =
     details.error instanceof ApiRequestError &&
     details.error.code === 'ANALYSIS_NOT_FOUND'
@@ -196,7 +198,7 @@ export function IssueDrawer({
 
         <section className="issue-drawer__reviews">
           <h3>Подтверждающие отзывы</h3>
-          {details.isPending ? (
+          {details.isFetching || details.isPending ? (
             <p className="evidence-status" role="status">
               <LoaderCircle aria-hidden="true" className="spinner" size={18} />{' '}
               Загружаем оригиналы отзывов…

@@ -16,7 +16,10 @@ export function useAnalysisStatus(datasetId: string, analysisId: string) {
         ? 2_000
         : false,
     retryOnMount: false,
-    refetchOnMount: ({ state }) => !state.error,
+    refetchOnMount: ({ state }) => {
+      if (state.error) return false
+      return state.data?.status === 'completed' ? 'always' : true
+    },
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })

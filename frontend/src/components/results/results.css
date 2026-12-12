@@ -445,13 +445,20 @@ body:has(.issue-drawer[open]) {
   letter-spacing: -0.02em;
 }
 
+.issue-chart__scroll {
+  max-height: 345px;
+  overflow: auto;
+  margin-top: 12px;
+  padding: 3px;
+  margin-inline: -3px;
+}
+
 .issue-chart__grid {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(100px, min(38%, 280px)) minmax(0, 1fr) 32px;
   column-gap: 13px;
   align-items: start;
-  margin-top: 12px;
 }
 
 .issue-chart__rows,
