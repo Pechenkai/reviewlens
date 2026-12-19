@@ -1,0 +1,205 @@
+{
+  "provenance": {
+    "source": "LLM-assisted synthetic",
+    "status": "human_reviewed"
+  },
+  "reviews": [
+    {
+      "review_id": "cal-tune-01",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-01:1",
+          "description": "Синхронизация дублирует совещание",
+          "evidence": "После синхронизации одно совещание стало отображаться дважды.",
+          "group_id": "T01"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-02",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-02:1",
+          "description": "После синхронизации пропадает ранее сохранённая серия событий",
+          "evidence": "после обмена с календарём на ноутбуке вся серия пропала.",
+          "group_id": "T02"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-03",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-03:1",
+          "description": "При смене часового пояса меняется время закреплённой встречи",
+          "evidence": "После смены часового пояса его время сдвинулось на два часа, хотя встреча была закреплена за исходным поясом.",
+          "group_id": "T03"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-04",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-04:1",
+          "description": "Событие на весь день показано на неверную дату",
+          "evidence": "День рождения на весь день сохранился на 14 мая. В календарной сетке эта запись показана 13 мая.",
+          "group_id": "T04"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-05",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-05:1",
+          "description": "После переключения приложения пропадает несохранённый черновик встречи",
+          "evidence": "До сохранения отвлёкся на другое приложение. Когда вернулся, весь текст черновика исчез.",
+          "group_id": "T05"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-06",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-06:1",
+          "description": "После синхронизации созданное мероприятие исчезает с телефона",
+          "evidence": "Уже созданное мероприятие после синхронизации исчезло из мобильного календаря.",
+          "group_id": "T02"
+        },
+        {
+          "id": "gold-cal-tune-06:2",
+          "description": "После синхронизации встреча появляется в двух экземплярах",
+          "evidence": "тестовая встреча после следующей синхронизации отобразилась в двух экземплярах.",
+          "group_id": "T01"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-07",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-07:1",
+          "description": "После выбора PDF не появляется во вложениях встречи",
+          "evidence": "Выбрал PDF повестки в системном проводнике, но рядом с событием прикреплённый документ так и не появился.",
+          "group_id": "T06"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-08",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-08:1",
+          "description": "Changing the device time zone shifts a workshop pinned to Pacific time",
+          "evidence": "After changing my device time zone, the original start time for the fixed workshop changed too.",
+          "group_id": "T03"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-09",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-09:1",
+          "description": "При закрытии редактора теряются введённые данные черновика",
+          "evidence": "редактор закрылся, не сохранив введённый черновик.",
+          "group_id": "T05"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-10",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-10:1",
+          "description": "Импорт ICS назначает организатором текущего пользователя вместо указанного в приглашении человека",
+          "evidence": "После импорта приложение назначило меня организатором вместо указанной в файле коллеги.",
+          "group_id": "T07"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-11",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-11:1",
+          "description": "Пометка на весь день попадает на соседнюю дату",
+          "evidence": "Пометка «Весь день» на 6 июня отображается в колонке 7 июня.",
+          "group_id": "T04"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-12",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-12:1",
+          "description": "При синхронизации появляется копия существующего события",
+          "evidence": "Синхронизация добавляет вторую копию уже существующей записи о планёрке.",
+          "group_id": "T01"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-13",
+      "split": "tuning",
+      "complaints": []
+    },
+    {
+      "review_id": "cal-tune-14",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-14:1",
+          "description": "После синхронизации исчезает ранее сохранённое событие",
+          "evidence": "Запустил синхронизацию между телефоном и планшетом, и созданная накануне запись о консультации исчезла.",
+          "group_id": "T02"
+        },
+        {
+          "id": "gold-cal-tune-14:2",
+          "description": "Переключение вкладок сбрасывает несохранённый черновик",
+          "evidence": "черновик тоже сбросился, когда я перешёл в другую вкладку до сохранения.",
+          "group_id": "T05"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-15",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-15:1",
+          "description": "Целодневный праздник отображается под другой датой",
+          "evidence": "Праздничный день отмечен как целодневное событие. Он должен быть в пятницу, но сетка рисует его в субботу.",
+          "group_id": "T04"
+        }
+      ]
+    },
+    {
+      "review_id": "cal-tune-16",
+      "split": "tuning",
+      "complaints": [
+        {
+          "id": "gold-cal-tune-16:1",
+          "description": "Смена местного часового пояса меняет время консультации с закреплёнными часами",
+          "evidence": "Консультация закреплена на 16:00 по Москве. После перелёта календарь поменял часы самой консультации, хотя я меняла только местный часовой пояс.",
+          "group_id": "T03"
+        }
+      ]
+    }
+  ]
+}
